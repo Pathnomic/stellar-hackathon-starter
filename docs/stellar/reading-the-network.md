@@ -40,7 +40,7 @@ Stellar provides two API paradigms:
 
 ## Stellar RPC
 
-> **Kit note:** this app reaches RPC for its contracts only, through `lib/stellar/fundraiser.ts`, whose connection drops the SDK's own identifying headers so the browser asks the service nothing extra first; `lib/stellar/contract.ts` uses the same connection.
+> **Kit note:** this app reaches RPC for its contracts only, through `lib/stellar/fundraiser.ts`, whose connection drops the SDK's own identifying headers so the browser asks the service nothing extra first; `lib/stellar/contract.ts` uses the same connection. That connection serves every contract, and the file's calls for the fundraiser are used only when the app has Tellop's fundraiser.
 
 ### Endpoints
 

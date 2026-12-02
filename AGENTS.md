@@ -32,23 +32,24 @@ app becomes.
   published only as the attested build this repository's release workflow
   makes. Changing it needs a new review and a new release, which a person
   decides. Your part is the app around it.
-- **The fundraiser's settings live in `stellar/fundraiser.settings.json`, and
-  only there.** It holds exactly three keys: `goal`, a number of test XLM
-  above 0 with at most 7 decimals and at most 1,000,000,000; `endsAt`, a
-  `YYYY-MM-DD` day (the fundraiser runs through that whole day, UTC) or a time
+- **If the app has `contracts/fundraiser/`, the fundraiser's settings live in
+  `stellar/fundraiser.settings.json`, and only there.** It holds exactly three
+  keys: `goal`, test XLM above 0 with at most 7 decimals and up to
+  1,000,000,000; `endsAt`, a `YYYY-MM-DD` day (the whole day, UTC) or a time
   with its offset (`2026-11-15T18:00:00Z`), ahead of now and at most 90 days
-  away; and `beneficiary`, `"app-account"` (the app's own Stellar account) or
-  a `G…` address. `loadSettings()` reads the file
+  away; and `beneficiary`, `"app-account"` (the app's account) or a `G…`
+  address. `loadSettings()` reads the file
   through these rules, and a contract is published with these values
   (`README.md` says how). The settings are fixed into the contract when it is
   published: a change afterwards reaches no contract already published.
-- **Read the published fundraiser only through `loadDeployment()`**, in a
-  server component whose page says `export const dynamic = 'force-dynamic'`,
-  and hand the contract's address to the page from there. Never import
+- **If the app has `contracts/fundraiser/`, read the published fundraiser only
+  through `loadDeployment()`**, in a server component whose page says
+  `export const dynamic = 'force-dynamic'`, and pass its address to the page.
+  Never import
   `stellar/deployment.json`: it does not exist until the contract is published,
   and an import of a missing file stops the app from building. Never create,
   edit or delete that file; the person who publishes the contract writes it.
-  `lib/stellar/server.ts` is server code only: never import it into a browser
+  `lib/stellar/server.ts` is server code: never import it into a browser
   component.
 - **Review the look in Tellop's preview before publishing.** Wallet and
   donation checks need a published fundraiser, the person's own browser and

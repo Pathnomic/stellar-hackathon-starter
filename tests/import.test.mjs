@@ -7,7 +7,7 @@ import { crc32 } from '../lib/import/zip.js';
 import { xml } from '../lib/import/xml.js';
 const enc = (s) => Buffer.from(s);
 const reject = async (data, kind, reason) => assert.rejects(readRows(data, { kind }), (e) => e.reason === reason);
-// Recorded T3 heading row, with entirely invented contents below.
+// A recorded heading row, with entirely invented contents below.
 const headings = ['Firma adı', 'Yetkili kişi', 'Telefon', 'Vergi no', 'Sektör', 'Aylık ücret (TL)', 'Aylık beyannameler'];
 const fields = [
   { name: 'name', headings: ['Firma adı'] }, { name: 'contactPerson', headings: ['Yetkili kişi'] },
@@ -37,7 +37,7 @@ const RELS = `<Relationships><Relationship Id="rFirst" Type="${OFFICE}worksheet"
 const SHEET = '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Aylık ücret (TL)</t></is></c><c r="C1" t="inlineStr"><is><t>Aylık beyannameler</t></is></c><c r="D1" t="inlineStr"><is><t>Unknown column</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><r><t>Invented &amp; </t></r><r><t>Co</t></r></is></c><c r="B2"><v>25.50</v></c><c r="C2" t="s"><v>1</v></c></row></sheetData></worksheet>';
 function parts(sheet = SHEET, rels = RELS) { return [['xl/workbook.xml', BOOK], ['xl/_rels/workbook.xml.rels', rels], ['xl/sharedStrings.xml', '<sst><si><t>Firma adı</t></si><si><t>kdv</t></si></sst>'], ['xl/worksheets/custom.xml', sheet], ['xl/worksheets/sheet1.xml', '<not-a-worksheet/>']]; }
 
-test('recorded T3 headings retain and match fee, filings and every heading', async () => {
+test('recorded headings retain and match fee, filings and every heading', async () => {
   const result = await readRows(enc(`\uFEFF${headings.join(';')}\r\nHayali Firma;Hayali kişi;000;FAKE-25;Örnek;25;kdv\r\n`), { kind: 'csv' });
   assert.deepEqual(result.headings, headings); assert.equal(result.rows.length, 1);
   const match = matchHeadings(result.headings, fields);

@@ -2,7 +2,7 @@
 
 > **About this file:** trimmed by Pathnomic Labs for the Tellop Stellar kit from Stellar's `stellar-dev-skill` (Apache-2.0, https://github.com/stellar/stellar-dev-skill) at commit `ceeb2f17a0fd1da3f47e28c6a73a026883020c09`: `skills/data/SKILL.md` (Best Practices: Error Handling, Rate Limiting) and `skills/smart-contracts/development.md` (Troubleshooting: the two rows about stored data). Upstream text is kept as written; lines that start **Kit note** or **Cut for this kit** are ours. Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
 
-> **Kit note:** the library already reads these answers into `STELLAR_PROBLEMS` reasons: `refusalFromCode()` in `lib/stellar/horizon.ts` for the result codes, `fundraiserErrorName()` in `lib/stellar/fundraiser.ts` for the fundraiser's own errors (any other contract's own error is `call-refused`, its number in `code`), and every page shows words for a reason through `problemWords()` in `app/stellar-problems.ts`. A code the library does not know yet goes into those readers, with a reason and its words in both languages; never a second reader.
+> **Kit note:** the library already reads these answers into `STELLAR_PROBLEMS` reasons: `refusalFromCode()` in `lib/stellar/horizon.ts` for the result codes, `fundraiserErrorName()` in `lib/stellar/fundraiser.ts` for the errors of Tellop's fundraiser, when the app has it (any other contract's own error is `call-refused`, its number in `code`), and every page shows words for a reason through `problemWords()` in `app/stellar-problems.ts`. A code the library does not know yet goes into those readers, with a reason and its words in both languages; never a second reader.
 
 > **Kit note:** the examples import `horizon`, `rpc` and `config` from `@/lib/stellar`, a file of upstream's own; this app's `lib/stellar/` has none of those names. Read the examples to learn what the network does, then call or extend `lib/stellar/` (AGENTS.md section 11).
 
@@ -71,7 +71,7 @@ async function withRetry<T>(fn: () => Promise<T>, maxRetries = 3): Promise<T> {
 
 ## Stored contract data that expired
 
-> **Kit note:** the library answers `archived` for this (`contract-archived` for a contract other than the fundraiser), and `problemWords()` has its words; a person never reads "TTL".
+> **Kit note:** the library answers `contract-archived` for this, or `archived` for Tellop's fundraiser, when the app has it. `problemWords()` has its words; a person never reads "TTL".
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|

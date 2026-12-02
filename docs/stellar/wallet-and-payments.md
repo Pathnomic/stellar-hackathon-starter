@@ -12,7 +12,7 @@ Client-side development with `@stellar/stellar-sdk`, wallet connection, signing,
 
 > **Kit note:** in this app the single instance is `lib/stellar/`, and the wallet is Varial only (formerly Freighter: the same wallet and browser extension under a new name).
 
-> **Kit note:** a person's action goes: build or prepare (`buildPayment`, `buildContribute`, `buildWithdraw`, `buildRefund`, or `prepareCall` for another contract), then `signWithWallet`, then send (`submitSigned` for a payment, `sendSigned` for the fundraiser, `sendCall` for another contract). `lib/stellar/index.ts` says what each file there does (AGENTS.md section 11).
+> **Kit note:** a person's action goes: build or prepare (`buildPayment`, `buildContribute`, `buildWithdraw`, `buildRefund`, or `prepareCall` for another contract), then `signWithWallet`, then send (`submitSigned` for a payment, `sendSigned` for the fundraiser, `sendCall` for another contract). `buildContribute`, `buildWithdraw`, `buildRefund` and `sendSigned` are the steps for Tellop's fundraiser, when the app has it. `lib/stellar/index.ts` says what each file there does (AGENTS.md section 11).
 
 - Single SDK instance for the app (RPC/Horizon + transaction building)
 - Varial wallet integration (or multi-wallet via Stellar Wallets Kit)
@@ -152,7 +152,7 @@ export async function buildPaymentTx(
 
 ## Transaction Submission
 
-> **Kit note:** `submitSigned()` (a payment, `lib/stellar/horizon.ts`), `sendSigned()` (the fundraiser, `lib/stellar/fundraiser.ts`) and `sendCall()` (another contract, `lib/stellar/contract.ts`) do this, wait a bounded time, and answer a reason instead of throwing.
+> **Kit note:** `submitSigned()` (a payment, `lib/stellar/horizon.ts`), `sendSigned()` (Tellop's fundraiser, when the app has it, `lib/stellar/fundraiser.ts`) and `sendCall()` (another contract, `lib/stellar/contract.ts`) do this, wait a bounded time, and answer a reason instead of throwing.
 
 > **Kit note:** `sendSigned()` sends once and never resends on its own: it waits on `PENDING` and `DUPLICATE`, answers `busy` for `TRY_AGAIN_LATER` (show it in words and let the person try again) and a refusal's reason for `ERROR`. Write no resending loop of your own.
 
@@ -234,7 +234,7 @@ async function submitClassicTransaction(signedXdr: string) {
 
 ## Transaction UX Checklist
 
-> **Kit note:** the app's wallet panel (`app/wallet-panel.tsx`, `app/wallet-actions.tsx`) follows this list. Every message is plain words from `lib/i18n/locales/` (never "transaction" or "XDR"), and a finished payment is shown as a Stellar Expert link outside the preview rather than its raw hash.
+> **Kit note:** the app's wallet card (`app/wallet-card.tsx`; in the fundraiser, `app/wallet-panel.tsx` and `app/wallet-actions.tsx`) follows this list. Every message is plain words from `lib/i18n/locales/` (never "transaction" or "XDR"), and a finished payment is shown as a Stellar Expert link outside the preview rather than its raw hash.
 
 - [ ] Show loading state during wallet signing
 - [ ] Display transaction hash immediately after submission
@@ -249,4 +249,4 @@ async function submitClassicTransaction(signedXdr: string) {
 - [ ] Prevent double-submission while processing
 - [ ] Show destination and amount before signing
 
-> **Cut for this kit:** `skills/dapp/react.md`'s ready-made components, its Blux ones included: they use plain buttons and fields, fixed colours and English words, which this app's rules refuse (AGENTS.md rules 5, 6 and 6a). `app/wallet-panel.tsx` is this app's own version.
+> **Cut for this kit:** `skills/dapp/react.md`'s ready-made components, its Blux ones included: they use plain buttons and fields, fixed colours and English words, which this app's rules refuse (AGENTS.md rules 5, 6 and 6a). `app/wallet-card.tsx` (in the fundraiser, `app/wallet-panel.tsx`) is this app's own version.

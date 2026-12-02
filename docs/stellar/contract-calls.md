@@ -2,7 +2,7 @@
 
 > **About this file:** trimmed by Pathnomic Labs for the Tellop Stellar kit from Stellar's `stellar-dev-skill` (Apache-2.0, https://github.com/stellar/stellar-dev-skill) at commit `ceeb2f17a0fd1da3f47e28c6a73a026883020c09`: `skills/dapp/SKILL.md` (Smart Contract Invocation), `skills/data/SKILL.md` (Simulate Transaction, Send Transaction), `skills/dapp/data-fetching.md` (Contract State), `skills/assets/SKILL.md` (Stellar Asset Contract), `skills/smart-contracts/development.md` (TTL management, Fees and resource limits: first paragraphs) and `skills/smart-contracts/security.md` (Client-side checklist). Upstream text is kept as written; lines that start **Kit note** or **Cut for this kit** are ours. Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
 
-> **Kit note:** this app calls the fundraiser through `lib/stellar/fundraiser.ts` (`readFundraiser`, `readContribution`, `buildContribute`, `buildWithdraw`, `buildRefund`, `sendSigned`), and any other contract it has through `lib/stellar/contract.ts` (`readContract`, `prepareCall`, `sendCall`), with the address from `loadContractRecord(name)` in `lib/stellar/server.ts`. Read this file to understand or extend those calls; whether this app may write a contract, and how, is AGENTS.md section 11.
+> **Kit note:** when the app has Tellop's fundraiser, it calls it through `lib/stellar/fundraiser.ts` (`readFundraiser`, `readContribution`, `buildContribute`, `buildWithdraw`, `buildRefund`, `sendSigned`). It calls any other contract it has through `lib/stellar/contract.ts` (`readContract`, `prepareCall`, `sendCall`), with the address from `loadContractRecord(name)` in `lib/stellar/server.ts`. Read this file to understand or extend those calls; whether this app may write a contract, and how, is AGENTS.md section 11.
 
 > **Kit note:** the examples import `horizon`, `rpc` and `config` from `@/lib/stellar`, a file of upstream's own; this app's `lib/stellar/` has none of those names. Read the examples to learn what the network does, then call or extend `lib/stellar/` (AGENTS.md section 11).
 
@@ -12,7 +12,7 @@
 
 ### Smart Contract Invocation (`contract.Client`)
 
-> **Kit note:** the fundraiser's calls in `lib/stellar/fundraiser.ts` take the low-level path below (build, simulate, assemble) rather than `contract.Client`, and the person signs in Varial through `signWithWallet()`; nothing here ever uses `basicNodeSigner` or a key in code.
+> **Kit note:** when the app has Tellop's fundraiser, its calls in `lib/stellar/fundraiser.ts` take the low-level path below (build, simulate, assemble) rather than `contract.Client`. The person signs in Varial through `signWithWallet()`; nothing here ever uses `basicNodeSigner` or a key in code.
 
 The canonical way to call a Stellar smart contract from JS is the `contract.Client`, not hand-built `Contract.call` + `assembleTransaction`. The client reads the contract's interface from the network, so each method is callable by name and returns an `AssembledTransaction`. You get a native JS result and don't build ScVals by hand.
 
@@ -128,7 +128,7 @@ const vecVal = StellarSdk.nativeToScVal(
 
 #### Simulate Transaction
 
-> **Kit note:** `sendSigned()` in `lib/stellar/fundraiser.ts`, and `sendCall()` in `lib/stellar/contract.ts` for any other contract, send and wait a bounded time; never write a waiting or resending loop of your own: `TRY_AGAIN_LATER` answers `busy`, and the person tries again.
+> **Kit note:** `sendSigned()` in `lib/stellar/fundraiser.ts` (for Tellop's fundraiser, when the app has it) and `sendCall()` in `lib/stellar/contract.ts` (for any other contract) send and wait a bounded time; never write a waiting or resending loop of your own: `TRY_AGAIN_LATER` answers `busy`, and the person tries again.
 
 ```typescript
 const simulation = await rpc.simulateTransaction(transaction);
@@ -184,7 +184,7 @@ if (result.status === "SUCCESS") {
 
 ### Contract State
 
-> **Kit note:** `readFundraiser()` and `readContribution()` are this app's reads of the fundraiser, and `readContract()` reads any other contract; as a page loads, it may make only a published contract's own reading (AGENTS.md rule 3).
+> **Kit note:** when the app has Tellop's fundraiser, `readFundraiser()` and `readContribution()` read it. `readContract()` reads any other contract. As a page loads, the app may make only a published contract's own reading (AGENTS.md rule 3).
 
 For a read-only contract call, `rpc.Server` has one-line shortcuts that build the contract interface for you (including the built-in spec for Stellar Asset Contracts), so no client setup or manual ScVal work is needed:
 
@@ -244,7 +244,7 @@ export async function getContractData(
 
 ## Stellar Asset Contract (SAC)
 
-> **Kit note:** the fundraiser holds its test money through the test network's own asset contract, whose address the contract is given when it is published; a page never needs to.
+> **Kit note:** when the app has Tellop's fundraiser, the fundraiser holds its test money through the test network's own asset contract, whose address the contract is given when it is published; a page never needs to.
 
 SAC provides a smart-contract interface for Stellar Assets, enabling smart contract interactions.
 
@@ -284,7 +284,7 @@ as `&to` (as above), never `&to.into()`, which fails to compile (E0283).
 
 ### TTL management
 
-> **Kit note:** the library answers `archived` (`contract-archived` for a contract other than the fundraiser) when stored contract data has to be restored before a change can go through; see `errors.md`.
+> **Kit note:** when stored contract data has to be restored before a change can go through, the library answers `contract-archived`, or `archived` for Tellop's fundraiser, when the app has it; see `errors.md`.
 
 Every entry has a TTL counted in ledgers (~5s each, 17,280/day) and is archived (persistent/instance) or deleted (temporary) when it expires. Mainnet floors and ceiling (network-configured): new persistent entries start with ~120 days of TTL, temporary entries ~1 day, and no entry can exceed ~180 days (3,110,400 ledgers).
 
