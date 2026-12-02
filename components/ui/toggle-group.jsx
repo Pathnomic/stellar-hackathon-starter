@@ -77,4 +77,16 @@ function ToggleGroupItem({
   )
 }
 
-export { ToggleGroup, ToggleGroupItem }
+/** One press chooses a status. The current status cannot be toggled away.
+ * value is a scalar, options are {value,label}; onValueChange saves/updates it.
+ * Disabled/pending state belongs to the caller, and no save is claimed here.
+ */
+function StatusRow({ options, value, onValueChange, label, disabled, className }) {
+  return <ToggleGroup multiple={false} value={value == null ? [] : [value]}
+    onValueChange={values => { if (values.length && values[0] !== value) onValueChange?.(values[0]) }}
+    disabled={disabled} aria-label={label} size="sm" variant="outline" spacing={0}
+    className={cn("max-w-full flex-wrap", className)}>
+    {options.map(option => <ToggleGroupItem key={option.value} value={option.value}>{option.label}</ToggleGroupItem>)}
+  </ToggleGroup>
+}
+export { ToggleGroup, ToggleGroupItem, StatusRow }

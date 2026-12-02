@@ -24,7 +24,10 @@ import { fileURLToPath } from 'node:url';
 import { amountProblemWords, readAmount } from '../app/amount-text.ts';
 import { fundraiserStep, panelView, shortAddress } from '../app/wallet-view.ts';
 import { SLOW_APPROVAL_MS, followChange, waitView, watchChanges } from '../app/wallet-wait.ts';
-import { LOCALES, MESSAGES } from '../lib/i18n/index.js';
+import { MESSAGES } from '../lib/i18n/index.js';
+
+/** Each language this app carries a word file for (English and Turkish always): each is checked whole. */
+const CARRIED = Object.freeze(Object.keys(MESSAGES));
 
 import { BENEFICIARY, CONTRACT_ID, WALLET } from './fixtures/stellar/fake-network.mjs';
 
@@ -46,6 +49,20 @@ test('a comma is the decimal mark in Turkish, and the amount reaches the library
   assert.equal(amountOf('1,000', 'tr'), '1.000');
   assert.equal(amountOf(' 12,5 ', 'tr'), '12.5');
   assert.equal(amountOf('12,', 'tr'), '12');
+});
+
+test('each of Tellop’s languages reads its own decimal mark, and the other mark refuses where it could be thousands', () => {
+  // Comma languages and point languages, as Tellop writes them (`@tellop/languages`).
+  for (const locale of ['es', 'fr', 'de', 'pt-BR', 'it', 'ru', 'id']) {
+    assert.equal(amountOf('1,000', locale), '1.000', locale);
+    assert.equal(amountOf('1.000', locale), 'thousands', locale);
+  }
+  for (const locale of ['hi', 'bn', 'ja', 'ko', 'zh-Hans']) {
+    assert.equal(amountOf('1.000', locale), '1.000', locale);
+    assert.equal(amountOf('1,000', locale), 'thousands', locale);
+  }
+  // A code Tellop does not have reads as English.
+  assert.equal(amountOf('1,000', 'pt'), 'thousands');
 });
 
 test('a point is the decimal mark in English, and works in Turkish where it cannot be separating thousands', () => {
@@ -78,7 +95,7 @@ test('more than 7 decimals is refused, never rounded', () => {
 });
 
 test('empty, zero, negative, too large and not-a-number are each refused', () => {
-  for (const locale of LOCALES) {
+  for (const locale of CARRIED) {
     assert.equal(amountOf('', locale), 'empty');
     assert.equal(amountOf('   ', locale), 'empty');
     assert.equal(amountOf('0', locale), 'not-positive');
@@ -97,7 +114,7 @@ test('empty, zero, negative, too large and not-a-number are each refused', () =>
 
 test('every amount problem has its own words in both languages', () => {
   const problems = ['empty', 'not-a-number', 'thousands', 'too-many-decimals', 'not-positive', 'too-large'];
-  for (const locale of LOCALES) {
+  for (const locale of CARRIED) {
     for (const problem of problems) {
       const words = amountProblemWords(problem, locale);
       assert.ok(typeof words === 'string' && words.trim().length > 0, `${locale} ${problem}`);
@@ -273,7 +290,7 @@ function followed(check) {
 }
 
 test('while a button works, it shows a working mark and its busy words; at rest, neither', () => {
-  for (const locale of LOCALES) {
+  for (const locale of CARRIED) {
     assert.deepEqual(waitView(null, locale), { working: false, step: null, lines: [] });
     for (const stage of STAGES) {
       for (const slow of [false, true]) {
@@ -286,7 +303,7 @@ test('while a button works, it shows a working mark and its busy words; at rest,
 });
 
 test('the line saying Freighter is opening shows only while Freighter is awaited: approving, or connecting', () => {
-  for (const locale of LOCALES) {
+  for (const locale of CARRIED) {
     for (const stage of ['approving', 'connecting']) {
       assert.deepEqual(waitView({ stage, slow: false }, locale).lines, [opening(locale)], `${locale} ${stage}`);
     }
@@ -312,7 +329,7 @@ test('where to find Freighter is said only once it has been awaited for ten seco
     assert.deepEqual(shown.at(-1), { stage: 'approving', slow: false });
     mock.timers.tick(1);
     assert.deepEqual(shown.at(-1), { stage: 'approving', slow: true });
-    for (const locale of LOCALES) assert.deepEqual(waitView(shown.at(-1), locale).lines, [opening(locale), where(locale)]);
+    for (const locale of CARRIED) assert.deepEqual(waitView(shown.at(-1), locale).lines, [opening(locale), where(locale)]);
   });
 });
 
@@ -324,7 +341,7 @@ test('both lines go as soon as the approval ends, and its timer goes with them',
     follower.moveTo('sending');
     mock.timers.tick(SLOW_APPROVAL_MS * 2);
     assert.deepEqual(shown.at(-1), { stage: 'sending', slow: false });
-    for (const locale of LOCALES) assert.deepEqual(waitView(shown.at(-1), locale).lines, []);
+    for (const locale of CARRIED) assert.deepEqual(waitView(shown.at(-1), locale).lines, []);
     // Approved after ten seconds: both lines go, and the next approval waits afresh.
     follower.moveTo(null);
     follower.moveTo('approving');
@@ -405,12 +422,12 @@ test('connecting the wallet keeps its own busy words, says Freighter is opening,
         answer = resolve;
       });
     });
-    for (const locale of LOCALES) {
+    for (const locale of CARRIED) {
       const view = waitView(shown.at(-1), locale);
       assert.deepEqual(view, { working: true, step: MESSAGES[locale]['wallet.connecting'], lines: [opening(locale)] }, locale);
     }
     mock.timers.tick(SLOW_APPROVAL_MS);
-    for (const locale of LOCALES) assert.deepEqual(waitView(shown.at(-1), locale).lines, [opening(locale), where(locale)]);
+    for (const locale of CARRIED) assert.deepEqual(waitView(shown.at(-1), locale).lines, [opening(locale), where(locale)]);
     answer({ ok: true, address: ME });
     assert.deepEqual(await connecting, { ok: true, address: ME });
     assert.equal(shown.at(-1), null);
@@ -460,28 +477,59 @@ function appCodeFiles() {
   return found;
 }
 
-/** The two shapes Tellop's word check counts as a use: a lookup, and a refusal travelling as a key. */
-function keysUsedIn(source) {
-  const used = new Set();
-  for (const match of source.matchAll(/\bt\(\s*['"]([^'"]+)['"]/g)) used.add(match[1]);
-  for (const match of source.matchAll(/['"](error\.[A-Za-z]+)['"]/g)) used.add(match[1]);
-  return used;
+/**
+ * The lookups that must name a word that exists: `t('…')`, `words('…')`, an import refusal (`refuse('import.…')`,
+ * which the import check shows by its key), and a refusal travelling as a key (`'error.…'`).
+ */
+function keysLookedUpIn(source) {
+  const looked = new Set();
+  for (const match of source.matchAll(/\b(?:t|words|refuse)\(\s*['"]([^'"]+)['"]/g)) looked.add(match[1]);
+  for (const match of source.matchAll(/['"](error\.[A-Za-z]+)['"]/g)) looked.add(match[1]);
+  return looked;
+}
+
+/**
+ * The words a file writes out as a key in quotes: in a lookup, as a refusal's reason (`refuse('import.zip')`), or in a
+ * table of keys (`lib/ai.js`'s `paused: 'ai.paused'`). A key built at run time (`` `wallet.${name}` ``) is not written
+ * out, so a word only such a key reaches counts as unused.
+ */
+function keysWrittenIn(source, defined) {
+  const written = new Set();
+  for (const match of source.matchAll(/['"]([A-Za-z][\w-]*\.[A-Za-z][\w.]*)['"]/g)) if (Object.hasOwn(defined, match[1])) written.add(match[1]);
+  return written;
 }
 
 test('every word is looked up by a key written out in the app’s code, and every key looked up exists', () => {
   const files = appCodeFiles();
   assert.ok(files.includes(path.join('app', 'wallet-panel.tsx')), 'the wallet panel was not found, so nothing was measured');
-  const used = new Set();
-  for (const file of files) for (const key of keysUsedIn(readFileSync(path.join(KIT, file), 'utf8'))) used.add(key);
-  const defined = Object.keys(MESSAGES.en);
-  assert.deepEqual([...used].filter((key) => !Object.hasOwn(MESSAGES.en, key)).sort(), []);
-  assert.deepEqual(defined.filter((key) => !used.has(key)).sort(), []);
+  const looked = new Set();
+  const written = new Set();
+  for (const file of files) {
+    const source = readFileSync(path.join(KIT, file), 'utf8');
+    for (const key of keysLookedUpIn(source)) looked.add(key);
+    for (const key of keysWrittenIn(source, MESSAGES.en)) written.add(key);
+  }
+  assert.ok(looked.size >= 30 && written.size >= 30, 'almost no words were found, so nothing was measured');
+  assert.deepEqual([...looked].filter((key) => !Object.hasOwn(MESSAGES.en, key)).sort(), []);
+  assert.deepEqual(Object.keys(MESSAGES.en).filter((key) => !written.has(key)).sort(), []);
 });
 
-test('the check for written-out keys does catch a key nothing looks up', () => {
+test('the check for written-out keys does catch a key nothing writes out, and a lookup of a word that does not exist', () => {
   // Without this, a check that could never fire would pass as well as one that works.
-  const source = ["t('wallet.title', locale)", 'problemWords(reason, locale)', 'const key = `wallet.${name}`'].join('\n');
-  assert.deepEqual([...keysUsedIn(source)], ['wallet.title']);
+  const defined = { 'wallet.title': 'Wallet', 'wallet.other': 'Other', 'ai.paused': 'Paused' };
+  const source = [
+    "t('wallet.title', locale)",
+    "const REASONS = { paused: 'ai.paused' }",
+    'problemWords(reason, locale)',
+    'const key = `wallet.${name}`',
+    "import Link from 'next/link'",
+    "t('wallet.missing')",
+    "words('import.missing')",
+    "refuse('import.mistyped')",
+    "throw new Problem('error.missing')",
+  ].join('\n');
+  assert.deepEqual([...keysWrittenIn(source, defined)].sort(), ['ai.paused', 'wallet.title']);
+  assert.deepEqual([...keysLookedUpIn(source)].filter((key) => !Object.hasOwn(defined, key)).sort(), ['error.missing', 'import.missing', 'import.mistyped', 'wallet.missing']);
 });
 
 test('the wallet panel’s words are in both languages, translated, and use no word for how Stellar works inside', () => {
@@ -489,7 +537,7 @@ test('the wallet panel’s words are in both languages, translated, and use no w
   assert.ok(walletKeys.length >= 30, `only ${walletKeys.length} wallet words were found, so nothing was measured`);
   const inside = /\b(?:transactions?|xdr|soroban|stroops?|lumens?|contract calls?|ledgers?|horizon|friendbot|rpc|simulat\w*)\b|İşlem|işlem/i;
   for (const key of walletKeys) {
-    for (const locale of LOCALES) {
+    for (const locale of CARRIED) {
       const words = MESSAGES[locale][key];
       assert.ok(typeof words === 'string' && words.trim().length > 0, `${locale} ${key} is missing`);
       assert.ok(!inside.test(words), `${locale} ${key}: ${words}`);

@@ -2,17 +2,20 @@
  * This app's Stellar library: Stellar's test network only.
  *
  *   network.ts     the test network's addresses, address and amount checks, explorer links
- *   freighter.ts   the person's Freighter wallet: status, connect, sign
+ *   freighter.ts   the person's Varial (formerly Freighter) wallet: status, connect, sign
  *   horizon.ts     a wallet's balances; building and sending a test money payment
  *   friendbot.ts   free test money for a wallet
  *   fundraiser.ts  the fundraising contract: read it; prepare, send and confirm a change
- *   deployment.ts  checks for `stellar/deployment.json` and `stellar/fundraiser.settings.json`
- *   server.ts      reads those two files from disk (server code only; not exported here)
+ *   contract.ts    any other contract this app published: read it; prepare and send a call
+ *   deployment.ts  checks for `stellar/deployment.json`, `stellar/fundraiser.settings.json`
+ *                  and each `stellar/contracts/<name>.json`
+ *   server.ts      reads those files from disk (server code only; not exported here)
  *
  * A person's action goes: build (or prepare) → `signWithWallet` → send
- * (`submitSigned` for a payment, `sendSigned` for the contract). Every call
- * answers `{ ok: true, ... }` or `{ ok: false, reason }`, where `reason` is one
- * of `STELLAR_PROBLEMS`; show words for it from `lib/i18n/locales/`.
+ * (`submitSigned` for a payment, `sendSigned` for the fundraiser, `sendCall`
+ * for any other contract). Every call answers `{ ok: true, ... }` or
+ * `{ ok: false, reason }`, where `reason` is one of `STELLAR_PROBLEMS`; show
+ * words for it from `lib/i18n/locales/`.
  *
  * The rules that keep a page working inside Tellop: never ask the network while
  * the page loads, except `readFundraiser` when a contract is published; read
@@ -84,17 +87,25 @@ export type {
   WithdrawRequest,
 } from './fundraiser.ts';
 
+export { prepareCall, readContract, sendCall } from './contract.ts';
+export type { ContractArgument, ContractReading, PreparedContractCall, SentCall } from './contract.ts';
+
 export {
   DEPLOYMENT_FILE,
   MAX_FILE_BYTES,
   SETTINGS_FILE,
   SETTINGS_LIMITS,
+  contractRecordPath,
+  parseContractRecord,
   parseDeployment,
   parseSettings,
   readDeploymentText,
   readSettingsText,
 } from './deployment.ts';
 export type {
+  ContractRecord,
+  ContractRecordProblem,
+  ContractRecordReading,
   Deployment,
   DeploymentProblem,
   DeploymentReading,

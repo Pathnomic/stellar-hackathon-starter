@@ -17,6 +17,7 @@
  * the checks in `tests/` all call the same code.
  */
 
+import { formatDecimal } from '../lib/format.js';
 import { t } from '../lib/i18n/index.js';
 import type { Locale } from '../lib/i18n/index.js';
 import { EXAMPLE_GOAL, EXAMPLE_RAISED_PERCENT } from '../lib/stellar/example-data.ts';
@@ -51,12 +52,7 @@ const LAST_DATE_SECONDS = 8_640_000_000_000;
 export function readableAmount(amount: string, locale: Locale): string | null {
   const stroops = balanceToStroops(amount);
   if (stroops === null) return null;
-  const [whole, fraction] = formatTestMoney(stroops).split('.');
-  const numbers = new Intl.NumberFormat(locale);
-  const grouped = numbers.format(BigInt(whole));
-  if (fraction === undefined) return grouped;
-  const decimal = numbers.formatToParts(1.5).find((part) => part.type === 'decimal')?.value ?? '.';
-  return `${grouped}${decimal}${fraction}`;
+  return formatDecimal(formatTestMoney(stroops), locale);
 }
 
 /** How far `raised` is toward `goal`, as a whole percent from 0 to 100. */

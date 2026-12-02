@@ -40,8 +40,11 @@ export type AmountReading =
     }
   | { readonly ok: false; readonly problem: AmountProblem };
 
-/** The reader's own decimal mark. */
-const DECIMAL_MARK: Readonly<Record<Locale, string>> = Object.freeze({ en: '.', tr: ',' });
+/** The reader's own decimal mark, as Tellop writes it for each of its languages. */
+const DECIMAL_MARK: Readonly<Record<Locale, string>> = Object.freeze({
+  en: '.', tr: ',', es: ',', fr: ',', de: ',', 'pt-BR': ',', it: ',',
+  ru: ',', hi: '.', bn: '.', id: ',', ja: '.', ko: '.', 'zh-Hans': '.',
+});
 
 /** Digits, then at most one mark and the digits after it (none is fine: "12," is 12). */
 const AMOUNT_SHAPE = /^([0-9]+)(?:([.,])([0-9]*))?$/;
@@ -64,7 +67,7 @@ export function readAmount(typed: string, locale: Locale): AmountReading {
   const whole = match[1].replace(/^0+(?=[0-9])/, '');
   const mark = match[2];
   const decimals = match[3] ?? '';
-  const ownMark = DECIMAL_MARK[locale] ?? DECIMAL_MARK.en;
+  const ownMark = Object.hasOwn(DECIMAL_MARK, locale) ? DECIMAL_MARK[locale] : DECIMAL_MARK.en;
   if (mark !== undefined && mark !== ownMark && decimals.length === 3 && whole !== '0') {
     return { ok: false, problem: 'thousands' };
   }

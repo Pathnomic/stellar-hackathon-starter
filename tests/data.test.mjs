@@ -38,6 +38,7 @@ process.env.APP_DATA_FILE = path.join(scratch, 'app.db');
 const { DataError, MAX_NOTE_LENGTH, addNoteFor, closeStorage, findPerson, listNotesFor, modelAction, modelBatch, removeNoteFor, savePerson } =
   await import('../lib/data/index.js');
 const { PRIMARY_TEST_USER, TEST_USERS, seedTestUsers } = await import('../lib/data/test-users.js');
+const notesRoute = await import('../app/api/notes/route.js');
 
 const [personA, personB] = TEST_USERS;
 
@@ -146,10 +147,47 @@ test('a note nobody owns, or nobody wrote, is refused in words a person can read
     assert.equal(error.messageKey, 'error.textTooLong');
     return true;
   });
-  await assert.rejects(() => addNoteFor('nobody-at-all', 'a note'), (error) => {
-    assert.equal(error.messageKey, 'error.notFound');
-    return true;
-  });
+});
+
+test('a first note makes its person, and a later one leaves the person as it is', async () => {
+  // A note belongs to a person, and only the seeded test people exist ahead of time.
+  const note = await addNoteFor('first-time-person', 'a note', { name: 'Ayşe' });
+  assert.equal(note.ownerId, 'first-time-person');
+  assert.deepEqual(await findPerson('first-time-person'), { id: 'first-time-person', name: 'Ayşe', isSample: false });
+  await addNoteFor('first-time-person', 'another note', { name: 'Someone else' });
+  assert.equal((await findPerson('first-time-person'))?.name, 'Ayşe');
+  await addNoteFor('no-name-person', 'a note');
+  assert.equal((await findPerson('no-name-person'))?.name, 'no-name-person');
+  await addNoteFor(personA.id, 'a sample person’s note');
+  assert.deepEqual(await findPerson(personA.id), { id: personA.id, name: personA.name, isSample: true });
+});
+
+test('the notes address acts for the person the host names, never one the request names', async () => {
+  const PERSON = Symbol.for('tellop.person');
+  const member = Object.freeze({ id: `p_${'m'.repeat(22)}`, name: null, role: 'member' });
+  const call = (method, body, query = '') => notesRoute[method](new Request(`http://app.invalid/api/notes${query}`,
+    body === null ? {} : { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+  const theirs = (await listNotesFor(personA.id))[0];
+  assert.ok(theirs !== undefined);
+  globalThis[PERSON] = async () => member;
+  try {
+    const read = await call('GET', null, `?owner=${personA.id}`);
+    assert.equal(read.status, 200);
+    assert.deepEqual((await read.json()).notes, []);
+    const saved = await call('POST', { owner: personA.id, text: 'mine, not theirs' });
+    assert.equal(saved.status, 201);
+    assert.equal((await saved.json()).note.ownerId, member.id);
+    assert.equal((await findPerson(member.id))?.name, member.id);
+    assert.equal((await listNotesFor(personA.id)).some((note) => note.body === 'mine, not theirs'), false);
+    assert.deepEqual(await (await call('DELETE', { owner: personA.id, id: theirs.id })).json(), { removed: false });
+    assert.equal((await listNotesFor(personA.id)).some((note) => note.id === theirs.id), true);
+    assert.deepEqual((await (await call('GET', null)).json()).notes.map((note) => note.body), ['mine, not theirs']);
+  } finally {
+    delete globalThis[PERSON];
+  }
+  // With no host, the one person is the app's owner.
+  const own = await call('POST', { owner: personA.id, text: 'the owner’s note' });
+  assert.equal((await own.json()).note.ownerId, 'owner');
 });
 
 test('one person cannot remove another person’s note', async () => {
@@ -174,4 +212,24 @@ test('sample information is refused on an app that says it is live', async () =>
     if (was === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = was;
   }
+});
+
+test('a change sent as anything but JSON is refused before it is read, and nothing is saved or removed', async () => {
+  // A page on another website can send plain text or a form here without asking first; never JSON.
+  const send = (method, type, body) => notesRoute[method](new Request('http://app.invalid/api/notes', {
+    method, ...(type === null ? { body: new TextEncoder().encode(JSON.stringify(body)) } // bytes carry no type of their own
+      : { headers: { 'content-type': type }, body: JSON.stringify(body) }) }));
+  const before = (await listNotesFor('owner')).length;
+  for (const type of [null, 'text/plain', 'text/plain;charset=UTF-8', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x', 'application/jsonx']) {
+    const saved = await send('POST', type, { owner: personA.id, text: 'sent from another website' });
+    assert.equal(saved.status, 415, String(type));
+    assert.deepEqual(await saved.json(), { problem: 'error.saveRefused' });
+  }
+  assert.equal((await listNotesFor('owner')).length, before);
+  const kept = await send('POST', 'Application/JSON; charset=utf-8', { owner: personA.id, text: 'sent from this app' });
+  assert.equal(kept.status, 201);
+  const { note } = await kept.json();
+  assert.equal((await send('DELETE', 'text/plain', { owner: personA.id, id: note.id })).status, 415);
+  assert.equal((await listNotesFor('owner')).some((each) => each.id === note.id), true);
+  assert.deepEqual(await (await send('DELETE', 'application/json', { owner: personA.id, id: note.id })).json(), { removed: true });
 });

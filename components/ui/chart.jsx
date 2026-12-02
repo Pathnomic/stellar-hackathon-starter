@@ -15,6 +15,22 @@ const INITIAL_DIMENSION = {
   height: 200
 }
 
+// Names, colours and the id are written raw into a <style>: anything that could end its rule or the element, an
+// escape, a comment, a web address or an unbalanced bracket is left out (AGENTS.md rule 6a).
+const SAFE_NAME = /^[A-Za-z0-9_-]{1,64}$/
+const SAFE_ID = /^[A-Za-z0-9_-]+$/
+const UNSAFE_COLOR = /[<>{};"'`\\]|url\(|\/\*|\*\//i
+
+function safeColor(color) {
+  if (typeof color !== "string" || !color || UNSAFE_COLOR.test(color)) return false
+  let depth = 0
+  for (const mark of color) {
+    if (mark === "(") depth++
+    else if (mark === ")" && --depth < 0) return false
+  }
+  return depth === 0
+}
+
 const ChartContext = React.createContext(null)
 
 function useChart() {
@@ -36,7 +52,8 @@ function ChartContainer({
   ...props
 }) {
   const uniqueId = React.useId()
-  const chartId = `chart-${id ?? uniqueId.replace(/:/g, "")}`
+  // Letters, digits and "-" stay; every other character, "_" too, becomes _hex_, so two ids never become one.
+  const chartId = `chart-${id ?? uniqueId}`.replace(/[^A-Za-z0-9-]/gu, (mark) => `_${mark.codePointAt(0).toString(16)}_`)
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -65,10 +82,10 @@ const ChartStyle = ({
   config
 }) => {
   const colorConfig = Object.entries(config).filter(
-    ([, config]) => config.theme ?? config.color
+    ([key, config]) => SAFE_NAME.test(key) && (config.theme ?? config.color)
   )
 
-  if (!colorConfig.length) {
+  if (!colorConfig.length || typeof id !== "string" || !SAFE_ID.test(id)) {
     return null
   }
 
@@ -84,7 +101,7 @@ ${colorConfig
     const color =
       itemConfig.theme?.[theme] ??
       itemConfig.color
-    return color ? `  --color-${key}: ${color};` : null
+    return safeColor(color) ? `  --color-${key}: ${color};` : null
   })
   .join("\n")}
 }

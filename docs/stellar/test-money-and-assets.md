@@ -1,8 +1,10 @@
-# Test money, assets and trustlines
+# Test XLM, assets and trustlines
 
-> **About this file:** trimmed by Pathnomic Labs for the Tellop Stellar kit from Stellar's `stellar-dev-skill` (Apache-2.0, https://github.com/stellar/stellar-dev-skill) at commit `73b609d5e837ee6ab07ec14a413b6c225f777686`: `skills/assets/SKILL.md` (Overview, Stellar Assets (Classic), Trustlines: Create Trustline and Check Trustline Status, Querying Assets: Get Account Balances, Best Practices: Trustline Management and Security). Upstream text is kept as written; lines that start **Kit note** or **Cut for this kit** are ours. Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
+> **About this file:** trimmed by Pathnomic Labs for the Tellop Stellar kit from Stellar's `stellar-dev-skill` (Apache-2.0, https://github.com/stellar/stellar-dev-skill) at commit `ceeb2f17a0fd1da3f47e28c6a73a026883020c09`: `skills/assets/SKILL.md` (Overview, Stellar Assets (Classic), Trustlines: Create Trustline and Check Trustline Status, Querying Assets: Get Account Balances, Best Practices: Trustline Management and Security). Upstream text is kept as written; lines that start **Kit note** or **Cut for this kit** are ours. Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
 
-> **Kit note:** in this app the money is the test network's own asset (native), shown to people as "test money" and never by its code; the fundraiser takes only that. Other assets and trustlines matter only if the person asks for them, and every payment is still built and sent through `lib/stellar/`.
+> **Kit note:** in this app the money is the test network's own asset (native), shown to people as "test XLM", with no real value; the fundraiser takes only that. Other assets and trustlines matter only if the person asks for them, and every payment is still built and sent through `lib/stellar/`.
+
+> **Kit note:** amounts are counted in stroops, as a `bigint` (10,000,000 stroops make one test XLM): `toStroops()` turns a written amount into one and `formatTestMoney()` writes one back. `readAmount(typed, locale)` in `app/amount-text.ts` reads what a person types, taking the locale's own decimal mark ("12,5" in Turkish) and refusing a thousands separator (AGENTS.md section 11).
 
 > **Kit note:** the examples print with `console` and `throw` English errors; this app shows every expected state in words from `lib/i18n/locales/`, writes no error to the console for one, and its calls answer `{ ok: false, reason }` (AGENTS.md rule 3 and section 11).
 
@@ -135,5 +137,6 @@ for (const balance of account.balances) {
   mean balances can be frozen or clawed back. A contract SAC admin does not
   contain that power on its own: an issuer whose master key still signs can
   mint, freeze and claw back directly, whatever the admin contract allows. So
-  confirm the master key weight is `0`, then identify who holds the admin
-  contract's roles
+  confirm the master key weight is `0` and no other signers remain (or their
+  combined weight can never meet any threshold: freezing needs only the low
+  one), then identify who holds the admin contract's roles

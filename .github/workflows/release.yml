@@ -7,7 +7,7 @@
 #
 # Tag only the newest commit of the default branch: the workflow creates its
 # release, named after the tag, the contract and the CLI, from that branch.
-name: Release contract
+name: Release contracts
 
 on:
   push:
@@ -34,5 +34,27 @@ jobs:
       # folder as it is.
       relative_path: contracts/fundraiser
       package: fundraiser
+    secrets:
+      release_token: ${{ secrets.GITHUB_TOKEN }}
+
+  release-reward-points:
+    needs: test
+    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@88068ec50cba931a96436869727ed08edeb76ade
+    with:
+      release_name: ${{ github.ref_name }}
+      release_description: 'Reward points contract, built and attested from this repository. Test network only; reviewed, not audited.'
+      relative_path: contracts/reward-points
+      package: reward-points
+    secrets:
+      release_token: ${{ secrets.GITHUB_TOKEN }}
+
+  release-vote:
+    needs: test
+    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@88068ec50cba931a96436869727ed08edeb76ade
+    with:
+      release_name: ${{ github.ref_name }}
+      release_description: 'Vote contract, built and attested from this repository. Test network only; reviewed, not audited.'
+      relative_path: contracts/vote
+      package: vote
     secrets:
       release_token: ${{ secrets.GITHUB_TOKEN }}

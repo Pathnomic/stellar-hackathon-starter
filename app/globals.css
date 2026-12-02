@@ -51,7 +51,10 @@
  *
  * The kit's corner sizes are derived from `--radius` under the `--radius-*` names, which
  * collide with nothing - `xs` through `4xl`, multiples of the one chosen radius, so every
- * `rounded-*` class in the kit is this look's corner too.
+ * `rounded-*` class in the kit is this look's corner too. A rule here that wants a smaller
+ * or a rounder corner than `var(--radius)` reads one of those steps by name -
+ * `var(--radius-xs)`, `var(--radius-4xl)` - rather than writing a size of its own, which is
+ * what keeps the sentence above true.
  */
 
 @import "./tokens.css";
@@ -59,12 +62,11 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "./kit.css";
+@import "./print.css";
 
 /*
- * Kept for the half of every look that is stored and not offered: a generated app is
- * light, and the dark values travel in `tokens.css` under `.dark` without anything
- * switching to them. Declaring the variant costs nothing and means turning it on later
- * is one change rather than a rewrite.
+ * The dark half is used only when DESIGN.md records an explicit request.
+ * Its switch is pressed by the visitor, never selected by the operating system.
  */
 @custom-variant dark (&:is(.dark *));
 
@@ -233,26 +235,6 @@
     color: var(--muted-foreground);
   }
 
-  .badge {
-    display: inline-block;
-    padding: 0.1rem 0.5rem;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--accent-foreground);
-    font-size: 0.75rem;
-    vertical-align: 0.15em;
-  }
-
-  .notice {
-    margin: 1.25rem 0 0;
-    padding: 0.75rem 0.9rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--card);
-    color: var(--muted-foreground);
-    font-size: 0.9rem;
-  }
-
   .notes {
     margin: 0;
     padding: 0;
@@ -301,7 +283,9 @@
    * `outline-none`); the kit's Label was `flex: 1 1 256px` and painted in
    * `--muted-foreground` where it means to inherit the page's ink.
    */
-  label:not([data-slot]) {
+  /* Only the notes demo needs a growing label in its wrapping form row.
+   * A plain label in a screen's column form must keep its content height. */
+  .starting-page > form > label:not([data-slot]) {
     display: block;
     flex: 1 1 16rem;
     font-size: 0.85rem;
@@ -384,7 +368,7 @@
   .figure span {
     width: 0.9rem;
     height: 0.9rem;
-    border-radius: 3px;
+    border-radius: var(--radius-xs);
   }
 
   /*
@@ -443,5 +427,69 @@
     border-radius: var(--radius);
     background: var(--destructive);
     color: var(--destructive-foreground);
+  }
+
+  /*
+   * Calmer motion for people who turn it off.
+   *
+   * Every computer and phone lets a person ask for less movement on screen, and
+   * some people need it: a window that zooms in or a panel that slides across can
+   * make them feel unwell. The kit's windows, menus and pop-ups get their entrance
+   * from `tw-animate-css` (`animate-in`, `zoom-in-95`, `slide-in-from-top-2` and the
+   * rest), which moves them without asking; the side panel and the navigation
+   * menu's panels slide on a transition of their own. Only the shimmer in `kit.css`
+   * answers this question by itself.
+   *
+   * So for those people every entrance and exit keeps its fade and loses its
+   * movement: nothing slides, zooms or turns, and a window still visibly comes and
+   * goes at the moment it always did. The animation keeps running rather than being
+   * switched off, on purpose: a kit window waits for its closing animation to end
+   * before it leaves, and a fade that still ends is what keeps opening and closing
+   * exactly as reliable as before. A fade is not movement; it stays.
+   *
+   * `!important` is how a starting style reaches past a utility, and this is the
+   * only place this file uses it. Inside a layer it counts the other way round: an
+   * important rule in `base` beats even an important utility. That is the point - a
+   * person who asked for stillness asked for it on every screen.
+   *
+   * Two pieces still move: the drawer and the toast. Both are pulled by a finger
+   * and work out their own position as they go, so holding them still is a change
+   * to make in the screen that uses them, not a line here. Spinners and skeletons
+   * are each screen's own choice too: `motion-reduce:animate-none` stops one, as
+   * `loading.jsx` does, and words beside it keep saying what is happening. Never
+   * hide a thing here to stop it moving; stop the movement.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      --tw-enter-translate-x: 0 !important;
+      --tw-enter-translate-y: 0 !important;
+      --tw-enter-scale: 1 !important;
+      --tw-enter-rotate: 0 !important;
+      --tw-exit-translate-x: 0 !important;
+      --tw-exit-translate-y: 0 !important;
+      --tw-exit-scale: 1 !important;
+      --tw-exit-rotate: 0 !important;
+    }
+
+    /*
+     * The side panel and the navigation menu's panels rest where they open and
+     * only start a little to one side. Holding them at rest while they come and go
+     * leaves the fade they already carry.
+     */
+    [data-slot="sheet-content"]:is([data-starting-style], [data-ending-style]),
+    [data-slot="navigation-menu-content"]:is([data-starting-style], [data-ending-style]) {
+      translate: none !important;
+    }
+
+    /*
+     * The navigation menu's pop-up and the autocomplete list zoom on a transition
+     * of their own while they come and go. No kit piece rests at a size other than
+     * its own, so holding every coming and going at its size moves nothing at rest.
+     */
+    :is([data-starting-style], [data-ending-style]) {
+      scale: none !important;
+    }
   }
 }

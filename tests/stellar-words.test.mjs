@@ -19,7 +19,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { PROBLEM_MESSAGE_KEYS, problemWords } from '../app/stellar-problems.ts';
-import { LOCALES, MESSAGES, t } from '../lib/i18n/index.js';
+import { MESSAGES, t } from '../lib/i18n/index.js';
+
+/** Each language this app carries a word file for (English and Turkish always): each is checked whole. */
+const CARRIED = Object.freeze(Object.keys(MESSAGES));
 import { STELLAR_PROBLEMS } from '../lib/stellar/network.ts';
 
 test('every reason a Stellar call can give has its own words, in both languages', () => {
@@ -29,7 +32,7 @@ test('every reason a Stellar call can give has its own words, in both languages'
   assert.equal(new Set(keys).size, keys.length, 'two reasons share one message');
   for (const reason of STELLAR_PROBLEMS) {
     const key = PROBLEM_MESSAGE_KEYS[reason];
-    for (const locale of LOCALES) {
+    for (const locale of CARRIED) {
       const written = MESSAGES[locale][key];
       assert.equal(typeof written, 'string', `${locale} has no words for ${reason} (${key})`);
       assert.ok(written.trim().length > 0, `${locale} words for ${reason} are empty`);
@@ -75,7 +78,7 @@ function machineryIn(text) {
 
 test('no word a person reads describes the machinery, in either language', () => {
   const found = [];
-  for (const locale of LOCALES) {
+  for (const locale of CARRIED) {
     for (const [key, value] of Object.entries(MESSAGES[locale])) {
       for (const word of machineryIn(value)) found.push(`${locale} ${key}: ${word}`);
     }

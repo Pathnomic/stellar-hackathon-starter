@@ -1,7 +1,8 @@
 /**
- * The person's Freighter wallet: is it here, connect it, and sign with it.
+ * The person's Varial (formerly Freighter) wallet: is it here, connect it, and
+ * sign with it.
  *
- * Freighter is a browser extension. It lives only in the person's own browser
+ * Varial is a browser extension. It lives only in the person's own browser
  * (Chrome, Brave, Firefox...), never inside Tellop's preview, and never on the
  * server. Its absence is a normal state, not an error: every function here
  * answers it with a result, never throws for it and never writes to the
@@ -10,8 +11,8 @@
  *  - Inside Tellop's preview (`insideTellopPreview()`), the page should say
  *    "open this app in your browser to use your wallet" (Tellop has a button for
  *    that). Nothing here even asks for the wallet there.
- *  - In a browser without Freighter, {@link freighterStatus} takes about two
- *    seconds to answer `{ available: false }`: that is how long the Freighter
+ *  - In a browser without Varial, {@link freighterStatus} takes about two
+ *    seconds to answer `{ available: false }`: that is how long the Varial
  *    library waits for an extension that never replies.
  *
  * Everything is signed for the test network only: the network name handed to
@@ -25,7 +26,7 @@ import { Transaction, TransactionBuilder } from '@stellar/stellar-sdk';
 
 import { TESTNET_PASSPHRASE, isAccountAddress, readSignedTransaction } from './network.ts';
 
-/** Freighter's own code for "the person said no". */
+/** Varial's own code for "the person said no". */
 const DECLINED_CODE = -4;
 
 type PageLocation = { readonly protocol?: unknown; readonly origin?: unknown };
@@ -43,7 +44,7 @@ export function insideTellopPreview(): boolean {
 
 /*
  * Whether it is worth asking for the wallet at all: a page in a real browser
- * tab, outside Tellop's preview, with a real origin. The Freighter library
+ * tab, outside Tellop's preview, with a real origin. The Varial library
  * talks to the extension with `window.postMessage` addressed to the page's own
  * origin; a page with an opaque origin ("null": a local file, a sandboxed
  * frame) cannot be addressed that way, and the library would write an error to
@@ -61,7 +62,7 @@ function declinedOr(error: WalletError): 'declined' | 'wallet-error' {
   return error?.code === DECLINED_CODE ? 'declined' : 'wallet-error';
 }
 
-/** Asks whether the extension is installed. Freighter's library gives up after about two seconds. */
+/** Asks whether the extension is installed. Varial's library gives up after about two seconds. */
 async function extensionPresent(): Promise<boolean> {
   const answer = await freighterApi.isConnected();
   return answer.error === undefined && Boolean(answer.isConnected);
@@ -79,7 +80,7 @@ export type WalletStatus =
     };
 
 /**
- * Whether Freighter is here and whether this app is already connected to it.
+ * Whether Varial is here and whether this app is already connected to it.
  * Asks nothing of the person: no window opens.
  */
 export async function freighterStatus(): Promise<WalletStatus> {
@@ -105,7 +106,7 @@ export type ConnectResult =
   | { readonly ok: false; readonly reason: 'wrong-network'; readonly address: string };
 
 /**
- * Connects the wallet: Freighter asks the person to allow this app, then this
+ * Connects the wallet: Varial asks the person to allow this app, then this
  * checks the wallet is set to the test network.
  */
 export async function connectWallet(): Promise<ConnectResult> {
@@ -166,7 +167,7 @@ export async function signWithWallet(unsignedXdr: string, address: string): Prom
   }
   if (unsigned.source !== address) return { ok: false, reason: 'wrong-account' };
   try {
-    // Asked first: without the extension, Freighter's other questions never return.
+    // Asked first: without the extension, Varial's other questions never return.
     if (!(await extensionPresent())) return { ok: false, reason: 'wallet-missing' };
     const network = await freighterApi.getNetwork();
     if (network.error !== undefined) return { ok: false, reason: declinedOr(network.error) };

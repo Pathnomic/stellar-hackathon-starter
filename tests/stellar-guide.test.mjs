@@ -9,8 +9,8 @@
  * The AI reads at most about 50 KB of a file in one look, so the rulebook stays
  * under 50 KB and every guide file under 40 KB. The guide's index names every
  * file in its folder and nothing that is not there. Section 11 still states the
- * Stellar rules the rest of this app is built around. And neither the rulebook
- * nor the guide holds a line Tellop's save check reads as a stored sign-in: that
+ * Stellar rules the rest of this app is built around. And neither the rulebook nor
+ * the guide holds a line Tellop's save check reads as a stored sign-in: that
  * check refuses every save of the project until such a line goes.
  *
  * Nothing here reaches the network.
@@ -83,14 +83,14 @@ test('the rulebook states the Stellar rules this app is built around', () => {
     'sign with one in code',
     'The test network only, never the main network.',
     'Never write, change or add a smart contract.',
-    "The contract's settings live in `stellar/fundraiser.settings.json`, and only there.",
+    "The fundraiser's settings live in `stellar/fundraiser.settings.json`, and only there.",
     'ahead of now and at most 90 days away',
-    'Read the published contract only through `loadDeployment()`',
+    'Read the published fundraiser only through `loadDeployment()`',
     "export const dynamic = 'force-dynamic'",
     'Never import `stellar/deployment.json`',
-    "Freighter lives in the person's own browser.",
+    "Varial lives in the person's own browser.",
     '`insideTellopPreview()`',
-    'As a page loads, its one wallet call is `freighterStatus()`, and the page uses only its `available`: nothing else is asked of Freighter until the person presses Connect.',
+    'As a page loads, its one wallet call is `freighterStatus()`, and the page uses only its `available`: nothing else is asked of Varial until the person presses Connect.',
     "The fundraiser's story is told once on the page.",
     "take out the example's heading, story and updates card",
     'give your own heading `id="fundraiser-title"`',
@@ -106,26 +106,78 @@ test('the rulebook states the Stellar rules this app is built around', () => {
 
 /*
  * Tellop's save check refuses a project file with a line shaped like a stored
- * sign-in. These are copies of the two shapes it checks that this kit's own
- * writing has run into: a name ending in "token", "secret", "password", "auth" or
- * "key" given a long value that is not a placeholder, and a sign-in written into
- * a request. Keep them in step with Tellop's own (`SECRET_ASSIGNMENT` and
- * `PLACEHOLDER_VALUE` in its denylist). A Stellar secret key has a shape of its
- * own, and `AGENTS.md` rule 2 keeps one out of every file.
+ * sign-in. These are copies of the shapes it checks that this kit's own writing
+ * has run into: a name ending in "token", "secret", "password", "auth" or "key"
+ * given a long value written in the file that is not a placeholder, a sign-in
+ * written into a request, and a Stellar secret key, which `AGENTS.md` rule 2
+ * keeps out of every file. Keep them in step with Tellop's own
+ * (`SECRET_ASSIGNMENT`, `writtenSecretValues`, `PLACEHOLDER_VALUE` and the
+ * Stellar key rule in its denylist), which reads a value as it was written:
+ * quoted, it is always a value; unquoted in a code file, only what code could
+ * not have written; unquoted anywhere else (these guide files), a value unless
+ * the line reads as code. `==`, `===`, `=>` and `::` give a name no value, so a
+ * Rust path such as `token::Client` in a guide's example is not a sign-in.
  */
-const SIGN_IN_LINE =
-  /(?:^|[^A-Za-z0-9_])([A-Za-z0-9_]{0,63}(?:SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|_KEY|KEY_|APIKEY|AUTH)[0-9_]{0,16})\s*[:=]\s*["'`]?([^\s"'`,;]{12,})["'`]?/i;
-const NOT_A_VALUE =
+const SECRET_ASSIGNMENT =
+  /(?:^|[^A-Za-z0-9_])([A-Za-z0-9_]{0,63}(?:SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|_KEY|KEY_|APIKEY|AUTH)[0-9_]{0,16})\s*([:=])\s*/giu;
+const WRITTEN_VALUE = /^[^\s"'`,;]{12,}/u;
+const SOURCE_CODE_EXTENSIONS =
+  /[^/]\.(?:js|jsx|mjs|cjs|ts|tsx|mts|cts|vue|svelte|astro|py|rb|go|rs|java|kt|kts|scala|swift|php|cs|dart|c|cc|cpp|cxx|h|hpp|m|mm|lua|groovy)$/iu;
+const CALL_SHAPE =
+  /^(?:await\s+|new\s+)?[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*(?:\((?:[^()]|\([^()]*\))*\)(?:$|[\s.?;,)\]}!]|\(|\[)|\(\s*$)/u;
+const BARE_NAME = /^[A-Za-z_$][\w$]*$/u;
+const CODE_FREE_VALUE = /^[A-Za-z0-9_+/=-]+$/u;
+const PLACEHOLDER_VALUE =
   /^(?:process\.env|import\.meta|\$\{|\$\(|<|your[-_]?|xxx+|placeholder|changeme|example|replace[-_]?me|todo|null|undefined|true|false)/i;
 const SIGN_IN_HEADER = /\bAuthorization\s*:\s*(?:Basic|Bearer|token)\s+\S{8,}/i;
-const STELLAR_SEED_SHAPE = /\bS[A-Z2-7]{55}\b/;
+const STELLAR_SEED_SHAPE = /\bS[A-D][A-Z2-7]{54}\b/;
 
-/** The lines of `text` the save check would read as a stored sign-in, by number. */
-function signInLines(text) {
+/** What a quote holds, to its closing quote (a backslash escapes); the rest of the line when it never closes. */
+function quoted(text, quote) {
+  for (let index = 0; index < text.length; index += 1) {
+    if (text[index] === '\\') {
+      index += 1;
+      continue;
+    }
+    if (text[index] === quote) return text.slice(0, index);
+  }
+  return text;
+}
+
+/** Every value `line` writes under a sign-in-shaped name, read as the save check reads a file named `file`. */
+function writtenSecretValues(line, file) {
+  const values = [];
+  const code = SOURCE_CODE_EXTENSIONS.test(path.basename(file));
+  for (const match of line.matchAll(SECRET_ASSIGNMENT)) {
+    const name = match[1];
+    const nameStart = match.index + match[0].indexOf(name);
+    let rest = line.slice(match.index + match[0].length);
+    if (match[2] === '=' && /^[=>]/u.test(rest)) continue;
+    if (match[2] === ':' && rest.startsWith(':')) continue;
+    if (match[2] === ':' && rest.startsWith('=')) rest = rest.slice(1).trimStart();
+    const opening = rest[0];
+    if (opening === '"' || opening === "'" || opening === '`') {
+      const held = quoted(rest.slice(1), opening);
+      if (opening === '`' && held.includes('${')) continue;
+      const value = WRITTEN_VALUE.exec(held)?.[0];
+      if (value !== undefined) values.push(value);
+      continue;
+    }
+    const declared = /(?:^|[^A-Za-z0-9_$])(?:const|let|var)\s+$/u.test(line.slice(0, nameStart));
+    if (CALL_SHAPE.test(rest) || (!code && declared)) continue;
+    const value = WRITTEN_VALUE.exec(rest)?.[0];
+    if (value === undefined) continue;
+    if (code && (BARE_NAME.test(value) || !CODE_FREE_VALUE.test(value))) continue;
+    values.push(value);
+  }
+  return values;
+}
+
+/** The lines of `text` the save check would read as a stored sign-in, by number, for a file named `file`. */
+function signInLines(text, file = 'note.md') {
   const found = [];
   for (const [index, line] of text.split('\n').entries()) {
-    const assignment = SIGN_IN_LINE.exec(line);
-    const valued = assignment !== null && !NOT_A_VALUE.test(assignment[2]);
+    const valued = writtenSecretValues(line, file).some((value) => !PLACEHOLDER_VALUE.test(value));
     if (valued || SIGN_IN_HEADER.test(line) || STELLAR_SEED_SHAPE.test(line)) found.push(`line ${index + 1}`);
   }
   return found;
@@ -136,7 +188,7 @@ test('neither the rulebook nor the guide holds a line read as a stored sign-in',
   assert.ok(files.length > 2, 'nothing was read');
   const found = [];
   for (const file of files) {
-    for (const where of signInLines(readFileSync(file, 'utf8'))) found.push(`${path.relative(ROOT, file)} ${where}`);
+    for (const where of signInLines(readFileSync(file, 'utf8'), file)) found.push(`${path.relative(ROOT, file)} ${where}`);
   }
   assert.deepEqual(found, []);
 });
@@ -151,4 +203,13 @@ test('the sign-in check does catch such a line, and leaves the names the rules a
   assert.deepEqual(signInLines(`S${'A'.repeat(55)}`), ['line 1']);
   assert.deepEqual(signInLines(`${token}Address: '${value}'`), []);
   assert.deepEqual(signInLines(`${token}: '<value>'`), []);
+  // A quoted value is a value in a Rust example too; a path (`::`) or a value code works out is not.
+  assert.deepEqual(signInLines(`    let ${token} = "${value}";`), ['line 1']);
+  assert.deepEqual(signInLines(`use soroban_sdk::{${token}::${'Token'}Client, Env};`), []);
+  assert.deepEqual(signInLines(`    let ${token} = ${token}::Client::new(&e, &money_contract);`), []);
+  // Unquoted, a value counts in a guide file but not in a code file, where a bare name is code.
+  assert.deepEqual(signInLines(`${token}: ${value}`), ['line 1']);
+  assert.deepEqual(signInLines(`${token}: ${value}`, 'src/lib.rs'), []);
+  // The secret key's own shape (`S`, then `A` to `D`), never a wallet's or a contract's address.
+  assert.deepEqual(signInLines(`G${'A'.repeat(55)} C${'A'.repeat(55)} S${'E'.repeat(55)}`), []);
 });

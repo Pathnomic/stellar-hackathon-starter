@@ -147,9 +147,15 @@ const CALL_VALID_SECONDS = 300;
  */
 export const READ_ONLY_SOURCE = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
 
-type Connection = { readonly server: rpc.Server; readonly pollIntervalMs: number };
+/*
+ * The RPC plumbing below (`connect`, `simulate`, `call`, `prepare`) is exported
+ * for this library's calls to any other contract (`contract.ts`) only;
+ * `index.ts` does not re-export it.
+ */
 
-function connect(endpoints?: Endpoints): Connection {
+export type Connection = { readonly server: rpc.Server; readonly pollIntervalMs: number };
+
+export function connect(endpoints?: Endpoints): Connection {
   const resolved = resolveEndpoints(endpoints);
   const server = new rpc.Server(resolved.rpcUrl, { allowHttp: resolved.rpcAllowsHttp });
   const defaults = server.httpClient.defaults;
@@ -168,7 +174,7 @@ function connect(endpoints?: Endpoints): Connection {
   return { server, pollIntervalMs: resolved.pollIntervalMs };
 }
 
-type NetworkProblem = 'unreachable' | 'busy' | 'unexpected-answer';
+export type NetworkProblem = 'unreachable' | 'busy' | 'unexpected-answer';
 
 /**
  * What went wrong when the service could not be asked. The SDK throws three
@@ -190,11 +196,13 @@ function sleep(ms: number): Promise<void> {
   });
 }
 
-type Simulated =
+/** A simulation's answer. A contract's numbered refusal always carries its number, and only such a refusal does. */
+export type Simulated =
   | { readonly ok: true; readonly simulation: rpc.Api.SimulateTransactionSuccessResponse }
-  | { readonly ok: false; readonly reason: NetworkProblem | 'archived' | 'contract-missing' | 'not-a-fundraiser' | ContractRefusal; readonly code?: number };
+  | { readonly ok: false; readonly reason: NetworkProblem | 'contract-missing' | 'not-a-fundraiser'; readonly code?: undefined }
+  | { readonly ok: false; readonly reason: ContractRefusal; readonly code: number };
 
-async function simulate(server: rpc.Server, transaction: Transaction): Promise<Simulated> {
+export async function simulate(server: rpc.Server, transaction: Transaction): Promise<Simulated> {
   let raw: rpc.Api.RawSimulateTransactionResponse;
   try {
     raw = await server._simulateTransaction(transaction);
@@ -219,7 +227,7 @@ async function simulate(server: rpc.Server, transaction: Transaction): Promise<S
   return { ok: true, simulation };
 }
 
-function call(contractId: string, source: string, sequence: string, name: string, args: readonly xdr.ScVal[]): Transaction {
+export function call(contractId: string, source: string, sequence: string, name: string, args: readonly xdr.ScVal[]): Transaction {
   return new TransactionBuilder(new Account(source, sequence), { fee: BASE_FEE, networkPassphrase: TESTNET_PASSPHRASE })
     .addOperation(new Contract(contractId).call(name, ...args))
     .setTimeout(CALL_VALID_SECONDS)
@@ -391,13 +399,19 @@ async function currentSequence(server: rpc.Server, address: string): Promise<Seq
   }
 }
 
-async function prepare(
+/** What {@link prepare} answers: a {@link PreparedCall}, with the same promise about numbers as {@link Simulated}. */
+export type Prepared =
+  | { readonly ok: true; readonly xdr: string }
+  | { readonly ok: false; readonly reason: NetworkProblem | 'not-funded' | 'archived' | 'contract-missing' | 'not-a-fundraiser'; readonly code?: undefined }
+  | { readonly ok: false; readonly reason: ContractRefusal; readonly code: number };
+
+export async function prepare(
   endpoints: Endpoints | undefined,
   contractId: string,
   source: string,
   name: string,
   args: readonly xdr.ScVal[],
-): Promise<PreparedCall> {
+): Promise<Prepared> {
   const { server } = connect(endpoints);
   const account = await currentSequence(server, source);
   if (!account.ok) return account;

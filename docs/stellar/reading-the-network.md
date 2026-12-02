@@ -1,6 +1,6 @@
 # Reading the network: the SDK, RPC and Horizon
 
-> **About this file:** trimmed by Pathnomic Labs for the Tellop Stellar kit from Stellar's `stellar-dev-skill` (Apache-2.0, https://github.com/stellar/stellar-dev-skill) at commit `73b609d5e837ee6ab07ec14a413b6c225f777686`: `skills/dapp/SKILL.md` (SDK Initialization), `skills/data/SKILL.md` (Overview, Stellar RPC, Migration: Horizon to RPC, Best Practices), `skills/data/horizon.md` (all but streaming) and `skills/dapp/data-fetching.md` (Account Balance). Upstream text is kept as written; lines that start **Kit note** or **Cut for this kit** are ours. Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
+> **About this file:** trimmed by Pathnomic Labs for the Tellop Stellar kit from Stellar's `stellar-dev-skill` (Apache-2.0, https://github.com/stellar/stellar-dev-skill) at commit `ceeb2f17a0fd1da3f47e28c6a73a026883020c09`: `skills/dapp/SKILL.md` (SDK Initialization), `skills/data/SKILL.md` (Overview, Stellar RPC, Migration: Horizon to RPC, Best Practices), `skills/data/horizon.md` (all but streaming) and `skills/dapp/data-fetching.md` (Account Balance). Upstream text is kept as written; lines that start **Kit note** or **Cut for this kit** are ours. Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
 
 > **Kit note:** the examples import `horizon`, `rpc` and `config` from `@/lib/stellar`, a file of upstream's own; this app's `lib/stellar/` has none of those names. Read the examples to learn what the network does, then call or extend `lib/stellar/` (AGENTS.md section 11).
 
@@ -40,7 +40,7 @@ Stellar provides two API paradigms:
 
 ## Stellar RPC
 
-> **Kit note:** this app reaches RPC for its contract only, through `lib/stellar/fundraiser.ts`, whose connection drops the SDK's own identifying headers so the browser asks the service nothing extra first.
+> **Kit note:** this app reaches RPC for its contracts only, through `lib/stellar/fundraiser.ts`, whose connection drops the SDK's own identifying headers so the browser asks the service nothing extra first; `lib/stellar/contract.ts` uses the same connection.
 
 ### Endpoints
 
@@ -160,8 +160,8 @@ const account = await rpc.getAccount(publicKey);
 const result = await horizonServer.submitTransaction(tx);
 
 // RPC (for smart contract transactions)
-const response = await rpc.sendTransaction(tx);
-const result = await pollForResult(response.hash);
+const response = await rpc.sendTransaction(tx); // branch on response.status (see Send Transaction)
+const result = await rpc.pollTransaction(response.hash);
 ```
 
 ### Historical Data
@@ -359,5 +359,7 @@ export async function getBalance(address: string) {
   }
 }
 ```
+
+> **Cut for this kit:** reading balances with Blux (`@bluxcc/core`), a library this app does not have (AGENTS.md rule 7).
 
 > For submission failures, Horizon returns result codes under `error.response?.data?.extras?.result_codes` (`transaction` + per-`operation`). See [Handle Errors](https://stellar.github.io/js-stellar-sdk/guides/05-handle-errors).

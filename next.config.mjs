@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { assertNoPlaintextSecretFiles } from './lib/guard-no-plaintext-secrets.mjs';
 
 /**
@@ -48,8 +50,27 @@ const nextConfig = {
     // watcher and every reported path inside the user's own project - which is
     // also what makes the paths in a structured error safe to reason about.
     root: import.meta.dirname,
+    // Compile the same raw file text on server and browser, without JSON parsing.
+    resolveAlias: { '#project-language': './lib/i18n/language.browser.js' },
+    rules: {
+      'language.browser.js': {
+        loaders: ['./lib/i18n/language-loader.cjs'],
+        as: '*.js',
+      },
+    },
+  },
+  webpack(config) {
+    config.resolve.alias['#project-language'] = fileURLToPath(new URL('./lib/i18n/language.browser.js', import.meta.url));
+    config.module.rules.push({
+      test: /language\.browser\.js$/,
+      use: [fileURLToPath(new URL('./lib/i18n/language-loader.cjs', import.meta.url))],
+    });
+    return config;
   },
   experimental: {
+    // Tellop owns dependency qualification and agent rules, including offline builds.
+    agentUpgrade: false,
+    agentFeedback: false,
     // Next 16 turns React's debug channel on in development, and a page's first
     // load then waits for its debug data on the live-refresh socket before any of
     // its own code runs. Tellop's page check looks at the app from a browser with

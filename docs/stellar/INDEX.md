@@ -13,7 +13,7 @@ there does. The rules for working on a Stellar app are section 11 of
 **Where this guide comes from.** The topic files below are trimmed from
 Stellar's own developer skills, `stellar-dev-skill`
 (https://github.com/stellar/stellar-dev-skill, Apache-2.0), at commit
-`73b609d5e837ee6ab07ec14a413b6c225f777686`, by Pathnomic Labs for the Tellop
+`ceeb2f17a0fd1da3f47e28c6a73a026883020c09`, by Pathnomic Labs for the Tellop
 Stellar kit. Upstream text is kept as written. Our additions are the file
 headers and one line each, starting **Kit note** (where this app does something
 its own way) or **Cut for this kit** (what was removed, and why). The code in
@@ -22,9 +22,9 @@ rather than copying it.
 
 | File | What it covers | Read it when |
 |---|---|---|
-| `wallet-and-payments.md` | Freighter: connecting, the network it is set to, signing; building a payment and sending it; what a payment screen must show while it works | You change how a person connects, pays, donates or sees a payment go through |
+| `wallet-and-payments.md` | Varial (formerly Freighter): connecting, the network it is set to, signing; building a payment and sending it; what a payment screen must show while it works | You change how a person connects, pays, donates or sees a payment go through |
 | `reading-the-network.md` | The SDK's two services: RPC (what each method reads, its limits) and Horizon (accounts, balances, payments, history, pages of results) | You show something new read from the network, such as a list of recent payments |
-| `contract-calls.md` | Calling a contract from the page: simulating, preparing, sending, reading its state, the asset contract that holds test money, stored data that expires, fees, the checks before sending | You change or add a call to the fundraiser's contract |
+| `contract-calls.md` | Calling a contract from the page: simulating, preparing, sending, reading its state, the asset contract that holds test money, stored data that expires, fees, the checks before sending | You change or add a call to a contract |
 | `test-money-and-assets.md` | The test network's own money and other assets, trustlines, reading balances | The person asks about any money other than test money |
 | `test-network.md` | The test network's addresses, Friendbot's free test money, the quarterly resets, and where to read more | You need an address, or to understand why an account or contract is gone |
 | `errors.md` | Errors from RPC and Horizon, rate limits, contract data that expired | A Stellar call answers with a reason the page does not handle yet |

@@ -3,8 +3,8 @@ Stellar guide for the Tellop Stellar kit (docs/stellar/)
 This folder contains material from Stellar's "stellar-dev-skill":
 
   Source:     https://github.com/stellar/stellar-dev-skill
-  Commit:     73b609d5e837ee6ab07ec14a413b6c225f777686 (2026-09-23)
-  Fetched:    2026-09-28
+  Commit:     ceeb2f17a0fd1da3f47e28c6a73a026883020c09 (2026-11-06)
+  Fetched:    2026-11-15
   Licence:    Apache License, Version 2.0 (LICENSE in this folder, unchanged)
   Copyright:  Copyright 2026 Stellar Development Foundation
 
@@ -32,8 +32,10 @@ Copied unchanged: LICENSE.
 Written by Pathnomic Labs: INDEX.md and this NOTICE.
 
 Upstream files not used: README.md, skills/dapp/react.md,
-skills/dapp/smart-accounts.md, skills/smart-contracts/SKILL.md,
-skills/standards/SKILL.md, skills/standards/ecosystem.md,
-skills/agentic-payments/, skills/cross-chain/ and skills/zk-proofs/.
+skills/dapp/smart-accounts.md, skills/assets/regulated-assets.md,
+skills/smart-contracts/SKILL.md, skills/standards/SKILL.md,
+skills/standards/ecosystem.md, skills/agentic-payments/,
+skills/cross-chain/, skills/zk-proofs/, and the repository's own
+.claude-plugin/, .github/, evals/ and site/ folders.
 
 The upstream repository has no NOTICE file of its own.

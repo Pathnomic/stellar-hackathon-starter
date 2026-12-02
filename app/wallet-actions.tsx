@@ -25,9 +25,9 @@ import type { ChangeStage, ChangeWait } from './wallet-wait.ts';
 /**
  * The things a connected wallet can do on this page, each one the same three
  * steps: prepare it (the library asks the network what it will take), ask the
- * person to approve it in Freighter, then send it and wait for the answer.
+ * person to approve it in Varial, then send it and wait for the answer.
  * While it runs, its button shows a working mark and the step, and a line
- * under it says when Freighter is opening (`wallet-wait.ts`).
+ * under it says when Varial is opening (`wallet-wait.ts`).
  *
  * Every answer is shown in words. A change that went through, or that may
  * still go through, gets a link to Stellar Expert, the public explorer, so the
@@ -152,7 +152,7 @@ function useChange(props: ActionProps) {
 
 /**
  * A wallet button: its own words at rest; while it works, a working mark and
- * its busy words instead, and under it the lines about Freighter. Those sit in
+ * its busy words instead, and under it the lines about Varial. Those sit in
  * a status area that is always there, so a screen reader hears each line once
  * as it arrives, politely, and nothing here takes the focus. The mark is the
  * kit's spinner, hidden from screen readers: the busy words already say it.

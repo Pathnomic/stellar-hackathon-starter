@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/card';
 
 import { listNotesPageFor } from '../lib/data/index.js';
-import { PRIMARY_TEST_USER } from '../lib/data/test-users.js';
+import { currentPerson } from '../lib/data/person.js';
 import { getLocale, t } from '../lib/i18n/index.js';
 import { exampleFundraiser } from '../lib/stellar/example-data.ts';
 import { loadDeployment, loadSettings } from '../lib/stellar/server.ts';
@@ -17,6 +17,7 @@ import { loadDeployment, loadSettings } from '../lib/stellar/server.ts';
 import { exampleFigures } from './fundraiser-view.ts';
 import { LiveProgress } from './live-progress.tsx';
 import { NoteForm } from './note-form.jsx';
+import { PrintButton } from './print-button.jsx';
 import { ProgressFigures } from './progress-figures.tsx';
 import { WalletPanel } from './wallet-panel.tsx';
 
@@ -37,8 +38,9 @@ import { WalletPanel } from './wallet-panel.tsx';
  * are read from Stellar's test network by the browser (`live-progress.tsx`).
  * Nothing on this page asks the network for anything before that.
  *
- * The notes read through `lib/data/` and name an owner, like every read in this
- * app, and `note-form.jsx` stays reached from this page.
+ * The notes read through `lib/data/` are those of the person using the app,
+ * `currentPerson()`, like every read in this app, and `note-form.jsx` stays
+ * reached from this page.
  *
  * Every piece here comes from the component kit under `components/ui/`, which
  * names no colour, corner or face of its own: they are written in the names
@@ -65,11 +67,11 @@ export default async function Page({
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const locale = getLocale();
-  const owner = PRIMARY_TEST_USER;
+  const person = await currentPerson();
   const before = (await searchParams)?.before;
   const cursor = typeof before === 'string' && /^[1-9][0-9]*$/u.test(before) && Number.isSafeInteger(Number(before)) ? Number(before) : null;
   const [{ notes, nextCursor }, deployment, settings] = await Promise.all([
-    listNotesPage(owner.id, cursor),
+    listNotesPage(person.id, cursor),
     loadDeployment(),
     loadSettings(),
   ]);
@@ -77,7 +79,7 @@ export default async function Page({
   const example = exampleFundraiser(locale);
 
   return (
-    <main className="starting-page" data-tellop-app-marker="ok">
+    <main className="starting-page print-page" data-tellop-app-marker="ok">
       <h1>{t('app.title', locale)}</h1>
       <p className="tagline">{t('app.tagline', locale)}</p>
 
@@ -131,10 +133,9 @@ export default async function Page({
 
       <Card className="mt-9">
         <CardHeader>
-          <CardTitle>{t('notes.headingFor', locale, { name: owner.name })}</CardTitle>
-          <CardAction>
-            <span className="badge">{t('sample.badge', locale)}</span>
-          </CardAction>
+          <CardTitle>
+            {person.name === null ? t('notes.headingYours', locale) : t('notes.headingFor', locale, { name: person.name })}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {notes.length === 0 ? (
@@ -151,9 +152,8 @@ export default async function Page({
 
       {nextCursor !== null ? <a href={`/?before=${nextCursor}`}>{t('notes.older', locale)}</a> : null}
 
-      <NoteForm locale={locale} ownerId={owner.id} />
-
-      <p className="notice">{t('sample.notice', locale)}</p>
+      <NoteForm locale={locale} />
+      <PrintButton locale={locale} />
     </main>
   );
 }

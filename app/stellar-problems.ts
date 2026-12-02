@@ -59,6 +59,13 @@ export const PROBLEM_MESSAGE_KEYS: Readonly<Record<StellarProblem, string>> = Ob
   paused: 'error.stellarPaused',
   'self-contribution': 'error.stellarSelfContribution',
   'beneficiary-is-contract': 'error.stellarBeneficiaryIsContract',
+  'not-a-contract-address': 'error.stellarNotAContractAddress',
+  'invalid-value': 'error.stellarInvalidValue',
+  'no-such-call': 'error.stellarNoSuchCall',
+  'contract-not-found': 'error.stellarContractNotFound',
+  'contract-archived': 'error.stellarContractArchived',
+  'call-refused': 'error.stellarCallRefused',
+  'needs-another-signature': 'error.stellarNeedsAnotherSignature',
 } satisfies Record<StellarProblem, string>);
 
 /** Used for a reason this page does not know, which only a newer library could send. */

@@ -1,8 +1,8 @@
 # Calling the contract from the page
 
-> **About this file:** trimmed by Pathnomic Labs for the Tellop Stellar kit from Stellar's `stellar-dev-skill` (Apache-2.0, https://github.com/stellar/stellar-dev-skill) at commit `73b609d5e837ee6ab07ec14a413b6c225f777686`: `skills/dapp/SKILL.md` (Smart Contract Invocation), `skills/data/SKILL.md` (Simulate Transaction, Send Transaction), `skills/dapp/data-fetching.md` (Contract State), `skills/assets/SKILL.md` (Stellar Asset Contract), `skills/smart-contracts/development.md` (TTL management, Fees and resource limits: first paragraphs) and `skills/smart-contracts/security.md` (Client-side checklist). Upstream text is kept as written; lines that start **Kit note** or **Cut for this kit** are ours. Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
+> **About this file:** trimmed by Pathnomic Labs for the Tellop Stellar kit from Stellar's `stellar-dev-skill` (Apache-2.0, https://github.com/stellar/stellar-dev-skill) at commit `ceeb2f17a0fd1da3f47e28c6a73a026883020c09`: `skills/dapp/SKILL.md` (Smart Contract Invocation), `skills/data/SKILL.md` (Simulate Transaction, Send Transaction), `skills/dapp/data-fetching.md` (Contract State), `skills/assets/SKILL.md` (Stellar Asset Contract), `skills/smart-contracts/development.md` (TTL management, Fees and resource limits: first paragraphs) and `skills/smart-contracts/security.md` (Client-side checklist). Upstream text is kept as written; lines that start **Kit note** or **Cut for this kit** are ours. Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
 
-> **Kit note:** this app calls one contract, the fundraiser, through `lib/stellar/fundraiser.ts` (`readFundraiser`, `readContribution`, `buildContribute`, `buildWithdraw`, `buildRefund`, `sendSigned`). Read this file to understand or extend those calls, never to write a contract: this project holds no contract source, and the person publishes Tellop's own from Tellop's Stellar page (AGENTS.md section 11).
+> **Kit note:** this app calls the fundraiser through `lib/stellar/fundraiser.ts` (`readFundraiser`, `readContribution`, `buildContribute`, `buildWithdraw`, `buildRefund`, `sendSigned`), and any other contract it has through `lib/stellar/contract.ts` (`readContract`, `prepareCall`, `sendCall`), with the address from `loadContractRecord(name)` in `lib/stellar/server.ts`. Read this file to understand or extend those calls; whether this app may write a contract, and how, is AGENTS.md section 11.
 
 > **Kit note:** the examples import `horizon`, `rpc` and `config` from `@/lib/stellar`, a file of upstream's own; this app's `lib/stellar/` has none of those names. Read the examples to learn what the network does, then call or extend `lib/stellar/` (AGENTS.md section 11).
 
@@ -12,7 +12,7 @@
 
 ### Smart Contract Invocation (`contract.Client`)
 
-> **Kit note:** the fundraiser's calls in `lib/stellar/fundraiser.ts` take the low-level path below (build, simulate, assemble) rather than `contract.Client`, and the person signs in Freighter through `signWithWallet()`; nothing here ever uses `basicNodeSigner` or a key in code.
+> **Kit note:** the fundraiser's calls in `lib/stellar/fundraiser.ts` take the low-level path below (build, simulate, assemble) rather than `contract.Client`, and the person signs in Varial through `signWithWallet()`; nothing here ever uses `basicNodeSigner` or a key in code.
 
 The canonical way to call a Stellar smart contract from JS is the `contract.Client`, not hand-built `Contract.call` + `assembleTransaction`. The client reads the contract's interface from the network, so each method is callable by name and returns an `AssembledTransaction`. You get a native JS result and don't build ScVals by hand.
 
@@ -30,7 +30,7 @@ interface CounterContract {
   ) => Promise<contract.AssembledTransaction<number>>;
 }
 
-// `signTransaction` comes from the wallet (e.g. Freighter/Wallets Kit in the
+// `signTransaction` comes from the wallet (e.g. Varial/Wallets Kit in the
 // browser). `contract.basicNodeSigner(keypair, networkPassphrase)` is the
 // Node equivalent for scripts and tests.
 export async function getCounterClient(
@@ -61,7 +61,9 @@ export async function increment(client: contract.Client & CounterContract) {
 <details>
 <summary><b>Advanced: low-level invocation without a client</b></summary>
 
-Use this only when you need direct control over the transaction (e.g. batching a contract call with classic operations). Otherwise prefer `contract.Client` above.
+Use this only when you need direct control over simulation and assembly (e.g. to adjust resources or auth entries before signing). Otherwise prefer `contract.Client` above.
+
+A smart contract transaction holds exactly one operation: `invokeHostFunction`, `extendFootprintTtl` or `restoreFootprint`. You cannot batch a contract call with classic operations (a payment, `manageData`, a trustline change). RPC simulation rejects that shape ("Transaction contains more than one operation"), so `prepareTransaction` throws, and the network rejects it as `txMALFORMED`. To do several things atomically, do them inside one contract call (a contract can call other contracts, including a classic asset's SAC). Otherwise send separate transactions.
 
 ```typescript
 import * as StellarSdk from "@stellar/stellar-sdk";
@@ -126,7 +128,7 @@ const vecVal = StellarSdk.nativeToScVal(
 
 #### Simulate Transaction
 
-> **Kit note:** `sendSigned()` in `lib/stellar/fundraiser.ts` sends and waits a bounded time; never write a waiting loop of your own.
+> **Kit note:** `sendSigned()` in `lib/stellar/fundraiser.ts`, and `sendCall()` in `lib/stellar/contract.ts` for any other contract, send and wait a bounded time; never write a waiting or resending loop of your own: `TRY_AGAIN_LATER` answers `busy`, and the person tries again.
 
 ```typescript
 const simulation = await rpc.simulateTransaction(transaction);
@@ -142,29 +144,47 @@ if (StellarSdk.rpc.Api.isSimulationError(simulation)) {
 #### Send Transaction
 
 ```typescript
-const response = await rpc.sendTransaction(signedTransaction);
+// status: "PENDING" | "DUPLICATE" | "TRY_AGAIN_LATER" | "ERROR"
+let response = await rpc.sendTransaction(signedTransaction);
 
-if (response.status === "PENDING") {
-  // Poll for result
-  let result = await rpc.getTransaction(response.hash);
-  while (result.status === "NOT_FOUND") {
-    await new Promise(r => setTimeout(r, 1000));
-    result = await rpc.getTransaction(response.hash);
-  }
+// TRY_AGAIN_LATER: not queued. Usually this source account already has a
+// transaction in flight, so resending the same signed transaction is safe.
+// If the queue was full, stellar-core bans this exact transaction for 10
+// ledgers, so resends keep failing: rebuild it with a higher fee instead.
+for (let i = 0; response.status === "TRY_AGAIN_LATER" && i < 5; i++) {
+  await new Promise((r) => setTimeout(r, 2000));
+  response = await rpc.sendTransaction(signedTransaction);
+}
 
-  if (result.status === "SUCCESS") {
-    console.log("Success:", result.returnValue);
-  } else {
-    console.error("Failed:", result.status);
-  }
+if (response.status === "ERROR") {
+  // Rejected by stellar-core. The SDK parses the raw errorResultXdr field
+  // into errorResult (a TransactionResult).
+  throw new Error("Transaction rejected", { cause: response.errorResult });
+}
+if (response.status === "TRY_AGAIN_LATER") {
+  throw new Error("Not queued; rebuild with a higher fee or resubmit later");
+}
+
+// PENDING (queued now) or DUPLICATE (already queued): poll for the result.
+// pollTransaction tries 30 times, 1s apart, by default.
+const result = await rpc.pollTransaction(response.hash);
+
+if (result.status === "SUCCESS") {
+  console.log("Success:", result.returnValue);
+} else if (result.status === "FAILED") {
+  console.error("Failed on-chain:", result.resultXdr); // a TransactionResult
+} else {
+  console.error("Not confirmed yet (NOT_FOUND); check getTransaction later");
 }
 ```
+
+`DUPLICATE` means the same transaction is still in the queue. Once it is applied, sending it again returns `ERROR` (`txBAD_SEQ`). So before you treat `ERROR` on a resend as a failure, call `getTransaction(hash)`.
 
 ## Reading contract state
 
 ### Contract State
 
-> **Kit note:** `readFundraiser()` and `readContribution()` are this app's reads; `readFundraiser()` is the one request a page may make while it loads, once the contract is published (AGENTS.md rule 3).
+> **Kit note:** `readFundraiser()` and `readContribution()` are this app's reads of the fundraiser, and `readContract()` reads any other contract; as a page loads, it may make only a published contract's own reading (AGENTS.md rule 3).
 
 For a read-only contract call, `rpc.Server` has one-line shortcuts that build the contract interface for you (including the built-in spec for Stellar Asset Contracts), so no client setup or manual ScVal work is needed:
 
@@ -184,6 +204,8 @@ const methods = await rpc.getContractMethods(tokenId);
 ```
 
 `isReadCall` is per-call: `false` means the `result` is only a simulation preview of a call that would change state (apply it by signing a transaction via `contract.Client`).
+
+> **Cut for this kit:** reading contracts with Blux in React (`@bluxcc/react`), a library this app does not have (AGENTS.md rule 7).
 
 <details>
 <summary><b>Advanced: read a raw ledger entry</b></summary>
@@ -244,18 +266,25 @@ const contractId = asset.contractId(StellarSdk.Networks.TESTNET);
 
 SAC implements the standard SEP-41 token interface:
 - `balance(id: Address) -> i128`
-- `transfer(from: Address, to: Address, amount: i128)`
-- `approve(from: Address, spender: Address, amount: i128, expiration_ledger: u32)`
+- `transfer(from: Address, to: MuxedAddress, amount: i128)`
+- `transfer_from(spender: Address, from: Address, to: Address, amount: i128)`
+- `approve(from: Address, spender: Address, amount: i128, live_until_ledger: u32)`
 - `allowance(from: Address, spender: Address) -> i128`
 - `decimals() -> u32`
 - `name() -> String`
-- `symbol() -> Symbol`
+- `symbol() -> String`
+
+Only `transfer` takes a `MuxedAddress` destination. The generated
+`TokenClient` accepts `impl Into<MuxedAddress>` there, so pass an `&Address`
+as `&to` (as above), never `&to.into()`, which fails to compile (E0283).
+
+> **Kit note:** "as above" points at the contract code under Using SAC in Smart Contracts, which this file cuts; whether this app may write a contract, and how, is AGENTS.md section 11.
 
 ## Stored data and fees
 
 ### TTL management
 
-> **Kit note:** the library answers `archived` when stored contract data has to be restored before a change can go through; see `errors.md`.
+> **Kit note:** the library answers `archived` (`contract-archived` for a contract other than the fundraiser) when stored contract data has to be restored before a change can go through; see `errors.md`.
 
 Every entry has a TTL counted in ledgers (~5s each, 17,280/day) and is archived (persistent/instance) or deleted (temporary) when it expires. Mainnet floors and ceiling (network-configured): new persistent entries start with ~120 days of TTL, temporary entries ~1 day, and no entry can exceed ~180 days (3,110,400 ledgers).
 
@@ -273,7 +302,7 @@ Contract transactions pay an inclusion fee (classic surge-priced mechanic) plus 
 
 ### Client-side
 
-> **Kit note:** the library checks the network name before a signature and simulates before sending, and the contract's address comes only from `loadDeployment()`.
+> **Kit note:** the library checks the network name before a signature and simulates before sending, and a contract's address comes only from `loadDeployment()` (the fundraiser) or `loadContractRecord(name)` (any other contract).
 
 - [ ] Network passphrase validated before signing
 - [ ] Transactions simulated before submission

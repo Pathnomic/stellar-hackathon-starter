@@ -32,11 +32,15 @@ jobs:
       - run: pnpm test
 
   contract:
-    name: Contract tests, lints and format
+    name: Contract tests, lints and format (${{ matrix.contract }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        contract: [fundraiser, reward-points, vote]
     defaults:
       run:
-        working-directory: contracts/fundraiser
+        working-directory: contracts/${{ matrix.contract }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,3 +50,4 @@ jobs:
       - run: cargo test --locked
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo fmt --check
+        if: matrix.contract == 'fundraiser'

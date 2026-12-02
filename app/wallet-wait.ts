@@ -2,14 +2,14 @@
  * The wait while a wallet button's work is underway, and what it shows.
  *
  * A change goes through three steps (`wallet-actions.tsx`): getting it ready,
- * approving it in Freighter, sending it. Getting it ready takes about a second;
- * the long wait is Freighter opening its window for the approval, which can
- * take several seconds and may open behind the page. Connecting the wallet
- * waits on that window too, and getting test money waits on the test network
- * (`wallet-panel.tsx`). So while a button works, it shows a working mark and
- * its busy words; while Freighter is awaited, a line under it says Freighter
- * is opening, and after {@link SLOW_APPROVAL_MS} a second line says where to
- * find it.
+ * approving it in Varial (formerly Freighter), sending it. Getting it ready
+ * takes about a second; the long wait is Varial opening its window for the
+ * approval, which can take several seconds and may open behind the page.
+ * Connecting the wallet waits on that window too, and getting test money waits
+ * on the test network (`wallet-panel.tsx`). So while a button works, it shows a
+ * working mark and its busy words; while Varial is awaited, a line under it
+ * says Varial is opening, and after {@link SLOW_APPROVAL_MS} a second line says
+ * where to find it.
  *
  * {@link waitView} decides what shows, and is pure. {@link followChange} holds
  * the one timer: every step change clears it, and so does the button leaving
@@ -24,13 +24,13 @@ import type { Locale } from '../lib/i18n/index.js';
 /** What a button is waiting on: one of a change's three steps, the wallet connecting, or test money arriving. */
 export type ChangeStage = 'preparing' | 'approving' | 'sending' | 'connecting' | 'funding';
 
-/** A wait underway: its step, and whether Freighter has been awaited long enough to say where it is. */
+/** A wait underway: its step, and whether Varial has been awaited long enough to say where it is. */
 export type ChangeWait = { readonly stage: ChangeStage; readonly slow: boolean };
 
-/** How long Freighter's window may take to appear before the page says where to find it. */
+/** How long Varial's window may take to appear before the page says where to find it. */
 export const SLOW_APPROVAL_MS = 10_000;
 
-/** The steps that wait on Freighter's own window: approving a change, and connecting the wallet. */
+/** The steps that wait on Varial's own window: approving a change, and connecting the wallet. */
 const IN_FREIGHTER: ReadonlySet<ChangeStage> = new Set<ChangeStage>(['approving', 'connecting']);
 
 /** What a button shows of its wait: nothing at rest. */
@@ -39,7 +39,7 @@ export type WaitView = {
   readonly working: boolean;
   /** The step in words, shown on the button in place of its own words; `null` at rest. */
   readonly step: string | null;
-  /** The lines under the button, only while Freighter is awaited. */
+  /** The lines under the button, only while Varial is awaited. */
   readonly lines: readonly string[];
 };
 
@@ -81,7 +81,7 @@ export type ChangeFollower = {
 
 /**
  * Follows one button's wait and hands `show` what to draw: each step as the
- * work reaches it, and a step in Freighter again, marked slow, once Freighter
+ * work reaches it, and a step in Varial again, marked slow, once Varial
  * has been awaited for {@link SLOW_APPROVAL_MS}. Every step change clears the
  * timer, and so does `stop`.
  */

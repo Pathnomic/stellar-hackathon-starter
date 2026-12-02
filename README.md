@@ -2,7 +2,7 @@
 
 A starter for a hackathon web app that takes test payments on Stellar's test
 network, in Next.js and TypeScript. Its page is a fundraiser: people connect
-the Freighter wallet, see their test balance, get free test money from
+the Varial wallet, see their test balance, get free test money from
 Friendbot and send test payments through Horizon, and a Soroban contract holds
 what they give in escrow until the goal is reached or the deadline passes.
 
@@ -10,21 +10,22 @@ It is the Stellar starting kit of Tellop, the app builder made by Pathnomic
 Labs, published on its own under the Apache License 2.0.
 
 > **Test network only.** The app knows only Stellar's test network and refuses
-> anything signed for another. The contract has been reviewed, not audited
-> (`contracts/fundraiser/REVIEW.md`). Use neither with real money.
+> anything signed for another. Each contract has been reviewed, not audited
+> (its `REVIEW.md`). Use neither with real money.
 
 ## What is here
 
 | Path | What it holds |
 |---|---|
 | `app/` | The fundraiser page, the wallet panel and a small notes example |
-| `lib/stellar/` | Every call to Stellar: Freighter, Horizon, Friendbot, the contract, amounts |
+| `lib/stellar/` | Every call to Stellar: Varial, Horizon, Friendbot, the contract, amounts |
 | `lib/stellar/example-data.ts` | The example fundraiser the page shows until a contract is published |
 | `lib/data/`, `prisma/` | The app's own storage (Node's built-in SQLite) and its two seeded test users |
 | `lib/i18n/` | Every word on the page, in English and Turkish |
 | `stellar/fundraiser.settings.json` | The goal, end date and beneficiary a contract is published with |
 | `tests/` | Offline tests: a fake Stellar network stands in, and nothing reaches the internet |
 | `contracts/fundraiser/` | The escrow fundraising contract in Rust, its tests and its review notes |
+| `contracts/reward-points/`, `contracts/vote/` | Two more contracts, with their tests and review notes (below); the page does not use them |
 | `docs/stellar/` | A Stellar guide for AI coding agents, trimmed from Stellar's official Skills |
 | `AGENTS.md` | The kit's Stellar rules for AI coding agents |
 | `GUIDE.md` | Making a Stellar app from this kit in Tellop, with no code, in English and Turkish |
@@ -32,9 +33,9 @@ Labs, published on its own under the Apache License 2.0.
 ## Run it
 
 You need Node.js 24, pnpm 11, and Chrome with the
-[Freighter](https://www.freighter.app) extension.
+[Varial](https://varialwallet.com/) extension.
 
-1. In Freighter, open Settings, then Network, and choose **Test Net**.
+1. In Varial, open Settings, then Network, and choose **Test Net**.
 2. Install and start the app:
 
    ```sh
@@ -42,7 +43,7 @@ You need Node.js 24, pnpm 11, and Chrome with the
    pnpm dev
    ```
 
-3. Open <http://localhost:3000> in Chrome and connect Freighter from the page.
+3. Open <http://localhost:3000> in Chrome and connect Varial from the page.
    A new account can get free test money from the page (Friendbot) and then
    send a test payment.
 
@@ -70,7 +71,25 @@ cd contracts/fundraiser && cargo test
 request, together with `cargo clippy --all-targets -- -D warnings` and
 `cargo fmt --check`.
 
-## The contract's release, and checking its hash
+## Two more contracts
+
+`contracts/reward-points/` and `contracts/vote/` are the contracts of two apps
+that the Tellop team made from this kit with Claude, Anthropic's AI, and
+published on the test network in December 2026. Club points: only the owner
+gives points, and members see their own points and send them to each other.
+Club vote: one question with two to six choices, one vote for each wallet,
+until the end date. This repository holds the two contracts only, not those
+apps' pages. Each folder has its tests and its review notes (`REVIEW.md`:
+reviewed, not audited). Their source is exactly what Tellop built and
+published, which is not in rustfmt's layout, so the workflow checks the format
+of the fundraiser only. Their tests run the same way:
+
+```sh
+cd contracts/reward-points && cargo test
+cd contracts/vote && cargo test
+```
+
+## The contracts' releases, and checking a hash
 
 A release is built on GitHub, never on a laptop. Pushing a tag that starts with
 `v` runs `.github/workflows/release.yml`: it runs the tests above, then
@@ -80,7 +99,10 @@ contract with `stellar contract build --optimize` (Stellar CLI
 27.0.0), records this repository inside the file (SEP-55), attaches
 `fundraiser_v<version>.wasm` to a GitHub release named
 `v<version>_contracts_fundraiser_fundraiser_cli27.0.0`, and attests the
-file with GitHub's build provenance.
+file with GitHub's build provenance. The same tag releases the other two
+contracts the same way, each in a release of its own (`reward-points_v<version>.wasm`
+and `vote_v<version>.wasm`). When the tag is not `v` and the package's version,
+the workflow also puts `_pkg<version>` before `_cli` in each release's name.
 
 To check a downloaded release file:
 
@@ -113,7 +135,9 @@ to publish.
 `cargo build`: that is the build the review checked, and its SHA-256 was
 `8a394dfc3f4147a9f094d5edd09a776b69f973eb3e5a5ea141ba1e2b416b0156`. It is not the release file: the release trims the
 contract's interface description and carries the repository record, so its
-hash differs.
+hash differs. The same holds for the other two: the hash in each one's
+`REVIEW.md` is the plain build, which is the file Tellop published on the test
+network, and the release file's hash differs from it.
 
 ## Publish the contract on the test network
 

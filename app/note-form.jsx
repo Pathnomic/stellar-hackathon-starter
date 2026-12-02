@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,7 +25,9 @@ import { t } from '../lib/i18n/index.js';
  * `app/tokens.css` and `app/fonts.css`, so approving a different look restyles them
  * with nothing here changing. Reach for a kit piece wherever one exists.
  */
-export function NoteForm({ locale, ownerId }) {
+export function NoteForm({ locale }) {
+  const router = useRouter();
+  const [sent, setSent] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [problemKey, setProblemKey] = useState('');
@@ -33,19 +36,25 @@ export function NoteForm({ locale, ownerId }) {
     event.preventDefault();
     setBusy(true);
     setProblemKey('');
+    setSent(false);
     try {
       const response = await fetch('/api/notes', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ owner: ownerId, text }),
+        body: JSON.stringify({ text }),
       });
       const payload = await response.json();
       if (!response.ok) {
         setProblemKey(typeof payload.problem === 'string' ? payload.problem : 'error.saveUnconfirmed');
         return;
       }
+      if (!Number.isSafeInteger(payload?.note?.id) || payload.note.id < 1) {
+        setProblemKey('error.saveUnconfirmed');
+        return;
+      }
       setText('');
-      window.location.reload();
+      setSent(true);
+      router.refresh();
     } catch {
       setProblemKey('error.saveUnconfirmed');
     } finally {
@@ -54,7 +63,7 @@ export function NoteForm({ locale, ownerId }) {
   }
 
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} data-print-hidden>
       <label>
         {t('notes.fieldLabel', locale)}
         <Input
@@ -68,6 +77,7 @@ export function NoteForm({ locale, ownerId }) {
       <Button disabled={busy} type="submit">
         {busy ? t('notes.saving', locale) : t('notes.saveAction', locale)}
       </Button>
+      {sent ? <p role="status">{t('notes.sent', locale)}</p> : null}
       {problemKey === '' ? null : <p className="problem">{t(problemKey, locale)}</p>}
     </form>
   );

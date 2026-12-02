@@ -35,7 +35,7 @@
  * ## Which page a person is on
  *
  * Paging is left where the person put it, and goes back to the first page in
- * exactly three cases: the number of entries changed, `resetKey` changed, or the
+ * three data/search cases (and when a filter choice changes): the number of entries changed, `resetKey` changed, or the
  * search words changed. The machinery underneath would otherwise start again at
  * the first page every time `data` arrives as a new array, which for an app that
  * writes its entries inline is every single render - hence `autoResetPageIndex`
@@ -45,8 +45,7 @@
  *
  * ## The words
  *
- * Every label is a prop with an English default, so an app that keeps its own
- * words passes its own. `pageLabel` is a function rather than a sentence with
+ * Labels default to the app locale; a page may pass its own words. `pageLabel` is a function rather than a sentence with
  * holes in it, because the two numbers fall in a different order in different
  * languages.
  */
@@ -58,6 +57,12 @@ import {
   createPaginatedRowModel,
   createSortedRowModel,
   globalFilteringFeature,
+  filterFn_equalsString,
+  filterFn_includesString,
+  sortFn_alphanumeric,
+  sortFn_text,
+  sortFn_datetime,
+  sortFn_basic,
   rowPaginationFeature,
   rowSortingFeature,
   tableFeatures,
@@ -72,6 +77,7 @@ import {
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { getLocale, t } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
 import {
   Empty,
@@ -100,6 +106,8 @@ const features = tableFeatures({
   globalFilteringFeature,
   rowSortingFeature,
   rowPaginationFeature,
+  filterFns: { includesString: filterFn_includesString, equalsString: filterFn_equalsString },
+  sortFns: { alphanumeric: sortFn_alphanumeric, text: sortFn_text, datetime: sortFn_datetime, basic: sortFn_basic },
   filteredRowModel: createFilteredRowModel(),
   sortedRowModel: createSortedRowModel(),
   paginatedRowModel: createPaginatedRowModel(),
@@ -119,18 +127,26 @@ function sortedAs(direction) {
   return "none"
 }
 
+/** filters: {columnId, label, allLabel?, options:[{value,label}] }[].
+ * Values are exact string choices by default; an explicit column.filterFn wins.
+ * Compact cells stay on one line. Keep working columns short; constrain a long
+ * name inside its cell, and reserve space for status/actions instead of hiding them.
+ */
 function DataTable({
   columns,
   data,
   resetKey,
-  searchPlaceholder = "Search…",
-  emptyTitle = "Nothing here yet",
-  emptyDescription = "Whatever you add shows up here.",
-  noMatchTitle = "Nothing found",
-  noMatchDescription = "Try fewer words.",
-  previousLabel = "Previous",
-  nextLabel = "Next",
-  pageLabel = (page, pages) => `Page ${page} of ${pages}`,
+  locale = getLocale(),
+  filters = [],
+  compact = true,
+  searchPlaceholder = t("table.search", locale),
+  emptyTitle = t("table.emptyTitle", locale),
+  emptyDescription = t("table.emptyDescription", locale),
+  noMatchTitle = t("table.noMatchTitle", locale),
+  noMatchDescription = t("table.noMatchDescription", locale),
+  previousLabel = t("table.previous", locale),
+  nextLabel = t("table.next", locale),
+  pageLabel = (page, pages) => t("table.page", locale, { page: String(page), pages: String(pages) }),
   pageSize = 10,
   className,
 }) {
@@ -143,9 +159,17 @@ function DataTable({
     () => ({ pagination: { pageIndex: 0, pageSize } }),
     [pageSize],
   )
+  const filterIds = new Set(filters.map(filter => filter.columnId))
+  const preparedColumns = React.useMemo(() => {
+    function prepare(definitions) {
+      return definitions.map(column => column.columns ? { ...column, columns: prepare(column.columns) } :
+        filterIds.has(column.id ?? column.accessorKey) && column.filterFn == null ? { ...column, filterFn: "equalsString" } : column)
+    }
+    return prepare(columns)
+  }, [columns, filters])
   const table = useTable({
     features,
-    columns,
+    columns: preparedColumns,
     data,
     initialState,
     /*
@@ -173,14 +197,15 @@ function DataTable({
   }, [entryCount, resetKey, table])
 
   const searchText = table.state.globalFilter ?? ""
+  const hasFilter = searchText !== "" || table.state.columnFilters.length > 0
   const shown = table.getRowModel().rows
   const pages = Math.max(table.getPageCount(), 1)
   const page = table.state.pagination.pageIndex + 1
   const across = Math.max(table.getAllLeafColumns().length, 1)
 
   return (
-    <div className={cn("flex w-full flex-col gap-3", className)}>
-      <div className="flex items-center gap-2">
+    <div data-slot="data-table" data-compact={compact} className={cn("flex w-full min-w-0 flex-col gap-3", className)}>
+      <div className="flex flex-wrap items-center gap-2">
         <SearchIcon aria-hidden="true" className="size-4 text-muted-foreground" />
         <Input
           value={searchText}
@@ -196,7 +221,20 @@ function DataTable({
         />
       </div>
 
-      <Table>
+      {filters.map(filter => {
+        const column = table.getColumn(filter.columnId)
+        if (!column?.getCanFilter()) return null
+        const selected = column.getFilterValue()
+        return <div key={filter.columnId} role="group" aria-label={filter.label} className="flex flex-wrap items-center gap-1">
+          <span className="mr-1 text-sm text-muted-foreground">{filter.label}</span>
+          {[{ value: undefined, label: filter.allLabel ?? t("table.all", locale) }, ...filter.options].map((option, index) =>
+            <Button key={index} type="button" size="sm" variant={Object.is(selected, option.value) ? "secondary" : "outline"}
+              aria-pressed={Object.is(selected, option.value)} data-filter-column={filter.columnId} data-filter-value={option.value ?? ""}
+              onClick={() => { column.setFilterValue(option.value); table.setPageIndex(0) }}>{option.label}</Button>)}
+        </div>
+      })}
+
+      <Table className={cn(compact && "[&_td]:py-1.5 [&_td]:whitespace-nowrap")}>
         <TableHeader>
           {table.getHeaderGroups().map((group) => (
             <TableRow key={group.id}>
@@ -234,17 +272,17 @@ function DataTable({
                 <Empty className="border-0 py-10">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
-                      {searchText === "" ? (
+                      {!hasFilter ? (
                         <InboxIcon aria-hidden="true" />
                       ) : (
                         <SearchIcon aria-hidden="true" />
                       )}
                     </EmptyMedia>
                     <EmptyTitle>
-                      {searchText === "" ? emptyTitle : noMatchTitle}
+                      {!hasFilter ? emptyTitle : noMatchTitle}
                     </EmptyTitle>
                     <EmptyDescription>
-                      {searchText === "" ? emptyDescription : noMatchDescription}
+                      {!hasFilter ? emptyDescription : noMatchDescription}
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>

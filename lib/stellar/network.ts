@@ -106,6 +106,14 @@ export const STELLAR_PROBLEMS = Object.freeze([
   'paused',
   'self-contribution',
   'beneficiary-is-contract',
+  // Any other contract (`contract.ts`), whose words cannot speak of the fundraiser.
+  'not-a-contract-address',
+  'invalid-value',
+  'no-such-call',
+  'contract-not-found',
+  'contract-archived',
+  'call-refused',
+  'needs-another-signature',
 ] as const);
 
 /** One reason from {@link STELLAR_PROBLEMS}. */

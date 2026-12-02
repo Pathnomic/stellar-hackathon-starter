@@ -1,4 +1,5 @@
 import { addNoteFor, DataError, listNotesPageFor, removeNoteFor } from '../../../lib/data/index.js';
+import { currentPerson } from '../../../lib/data/person.js';
 
 /**
  * Notes, read and saved.
@@ -10,8 +11,14 @@ import { addNoteFor, DataError, listNotesPageFor, removeNoteFor } from '../../..
  * fails if any such header appears. A `*` here would let any website on the
  * internet read whatever the person using this app can read.
  *
- * Every read names an owner. There is no address that returns everyone's notes,
- * which is what the cross-user access probe in the publish security gate checks.
+ * Whose notes: always the person using the app, `currentPerson()`, as the host
+ * names them. Nothing the request carries (`?owner=`, a field) can name another
+ * person. There is no address that returns everyone's notes.
+ *
+ * **A change is read only from a body sent as `application/json`** (`AGENTS.md`
+ * rule 3). A page on another website can send this app a plain-text or form
+ * body without asking first, but never a JSON one, so anything else is refused
+ * with 415 before it is read.
  *
  * Refusals travel as message KEYS, never as sentences: the words are chosen in
  * the reader's language where they are displayed.
@@ -39,14 +46,17 @@ function refusal(error) {
 }
 
 /** @param {Request} request */
+function sentAsJson(request) {
+  return request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() === 'application/json';
+}
+
+/** @param {Request} request */
 export async function GET(request) {
-  const address = new URL(request.url);
-  const owner = address.searchParams.get('owner');
-  const before = address.searchParams.get('before');
+  const before = new URL(request.url).searchParams.get('before');
   try {
     const cursor = before === null ? null : Number(before);
     if (before !== null && (!/^[1-9][0-9]*$/u.test(before) || !Number.isSafeInteger(cursor))) throw new DataError('error.notFound');
-    return json(await listNotesPageFor(owner, cursor));
+    return json(await listNotesPageFor((await currentPerson()).id, cursor));
   } catch (error) {
     return refusal(error);
   }
@@ -54,6 +64,7 @@ export async function GET(request) {
 
 /** @param {Request} request */
 export async function POST(request) {
+  if (!sentAsJson(request)) return json({ problem: 'error.saveRefused' }, 415);
   /** @type {unknown} */
   let payload;
   try {
@@ -61,9 +72,10 @@ export async function POST(request) {
   } catch {
     return json({ problem: 'error.textMissing' }, 400);
   }
-  const body = /** @type {{ owner?: unknown, text?: unknown }} */ (payload ?? {});
+  const body = /** @type {{ text?: unknown }} */ (payload ?? {});
   try {
-    return json({ note: await addNoteFor(body.owner, body.text) }, 201);
+    const person = await currentPerson();
+    return json({ note: await addNoteFor(person.id, body.text, { name: person.name }) }, 201);
   } catch (error) {
     return refusal(error);
   }
@@ -71,11 +83,12 @@ export async function POST(request) {
 
 /** @param {Request} request */
 export async function DELETE(request) {
+  if (!sentAsJson(request)) return json({ problem: 'error.saveRefused' }, 415);
   let payload;
   try { payload = await request.json(); }
   catch { return json({ problem: 'error.notFound' }, 400); }
-  const body = /** @type {{ owner?: unknown, id?: unknown }} */ (payload ?? {});
-  try { return json({ removed: await removeNoteFor(body.owner, body.id) }); }
+  const body = /** @type {{ id?: unknown }} */ (payload ?? {});
+  try { return json({ removed: await removeNoteFor((await currentPerson()).id, body.id) }); }
   catch (error) { return refusal(error); }
 }
 

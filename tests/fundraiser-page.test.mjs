@@ -92,8 +92,13 @@ test('amounts are written the reader’s way, and anything that is not an amount
   assert.equal(readableAmount('1000000.0000001', 'en'), '1,000,000.0000001');
   assert.equal(readableAmount('10000.0000000', 'en'), '10,000');
   assert.equal(readableAmount('0', 'en'), '0');
-  for (const odd of ['', '-1', '1e3', '12,5', ' 12.5', 'abc', '1.12345678']) {
-    assert.equal(readableAmount(odd, 'en'), null, JSON.stringify(odd));
+  assert.equal(readableAmount('1000000.0000001', 'tr'), '1.000.000,0000001');
+  assert.equal(readableAmount('0.0000001', 'en'), '0.0000001');
+  assert.equal(readableAmount('0.0000001', 'tr'), '0,0000001');
+  assert.equal(readableAmount('922337203685.4775807', 'en'), '922,337,203,685.4775807');
+  assert.equal(readableAmount('922337203685.4775807', 'tr'), '922.337.203.685,4775807');
+  for (const odd of ['', '-1', '1e3', '12,5', ' 12.5', 'abc', '1.12345678', '922337203685.4775808', '123456789012345678901234567890.0000001']) {
+    for (const locale of LOCALES) assert.equal(readableAmount(odd, locale), null, JSON.stringify(odd));
   }
 });
 

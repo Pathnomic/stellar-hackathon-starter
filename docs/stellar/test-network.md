@@ -1,8 +1,8 @@
 # The test network, Friendbot and where to read more
 
-> **About this file:** trimmed by Pathnomic Labs for the Tellop Stellar kit from Stellar's `stellar-dev-skill` (Apache-2.0, https://github.com/stellar/stellar-dev-skill) at commit `73b609d5e837ee6ab07ec14a413b6c225f777686`: `skills/smart-contracts/testing.md` (Testnet) and `skills/standards/resources.md` (Official Documentation, Client SDKs, Test Networks, Block Explorers). Upstream text is kept as written; lines that start **Kit note** or **Cut for this kit** are ours. Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
+> **About this file:** trimmed by Pathnomic Labs for the Tellop Stellar kit from Stellar's `stellar-dev-skill` (Apache-2.0, https://github.com/stellar/stellar-dev-skill) at commit `ceeb2f17a0fd1da3f47e28c6a73a026883020c09`: `skills/smart-contracts/testing.md` (Testnet) and `skills/standards/resources.md` (Official Documentation, Client SDKs, Test Networks, Block Explorers). Upstream text is kept as written; lines that start **Kit note** or **Cut for this kit** are ours. Where this file and `AGENTS.md` differ, `AGENTS.md` wins.
 
-> **Kit note:** this app knows only the test network: `TESTNET` in `lib/stellar/network.ts` holds its addresses and name, `fundWithTestMoney()` in `lib/stellar/friendbot.ts` asks Friendbot for free test money, and the person's Freighter must be set to the test network too. Inside Tellop the page reaches only Horizon, RPC and Friendbot on the test network (AGENTS.md rule 3); the links below are for reading, never for the app to call.
+> **Kit note:** this app knows only the test network: `TESTNET` in `lib/stellar/network.ts` holds its addresses and name, `fundWithTestMoney()` in `lib/stellar/friendbot.ts` asks Friendbot for free test money, and the person's Varial wallet must be set to the test network too. Inside Tellop the page reaches only Horizon, RPC and Friendbot on the test network (AGENTS.md rule 3); the links below are for reading, never for the app to call.
 
 ## Testnet
 

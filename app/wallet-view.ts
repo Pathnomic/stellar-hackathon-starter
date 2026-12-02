@@ -2,16 +2,17 @@
  * What the wallet panel shows, decided from what it knows.
  *
  * The panel (`wallet-panel.tsx`) finds things out one at a time: where the
- * page is showing, whether Freighter is in this browser, the connected wallet
- * and its network, its test money, the fundraiser, and what this wallet gave
- * to it. {@link panelView} turns what is known so far into exactly one thing
- * to show, so every combination is decided here, in one place, and the checks
- * in `tests/` hold it without a browser, a wallet or a network.
+ * page is showing, whether Varial (formerly Freighter) is in this browser, the
+ * connected wallet and its network, its test money, the fundraiser, and what
+ * this wallet gave to it. {@link panelView} turns what is known so far into
+ * exactly one thing to show, so every combination is decided here, in one
+ * place, and the checks in `tests/` hold it without a browser, a wallet or a
+ * network.
  *
  * The rules it keeps:
  *  - Inside Tellop's preview no wallet can run, so the panel only says how to
  *    open the app in a browser, and draws no button to connect.
- *  - A browser without Freighter gets words and a resting connect button,
+ *  - A browser without Varial gets words and a resting connect button,
  *    never a button that always refuses.
  *  - A wallet on another network is asked to switch to the test network.
  *  - Donating, collecting and taking money back all need test money for the
@@ -35,11 +36,11 @@ export type WalletState =
   | { readonly kind: 'checking' }
   /** Inside Tellop's preview, where no wallet can run. */
   | { readonly kind: 'preview' }
-  /** No Freighter in this browser. */
+  /** No Varial in this browser. */
   | { readonly kind: 'missing' }
-  /** Freighter is here; the person has not connected it on this visit. */
+  /** Varial is here; the person has not connected it on this visit. */
   | { readonly kind: 'ready'; readonly problem: StellarProblem | null }
-  /** Waiting for the person to answer Freighter. */
+  /** Waiting for the person to answer Varial. */
   | { readonly kind: 'connecting' }
   | { readonly kind: 'wrong-network'; readonly address: string; readonly busy: boolean }
   | { readonly kind: 'connected'; readonly address: string };

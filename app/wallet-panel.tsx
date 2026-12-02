@@ -31,7 +31,7 @@ import { panelView, shortAddress } from './wallet-view.ts';
 import type { BalanceState, ContributionState, FundraiserStep, WalletState } from './wallet-view.ts';
 
 /**
- * A visitor's Freighter wallet on this page: connect it, see its test money,
+ * A visitor's Varial wallet on this page: connect it, see its test money,
  * get free test money, send test money, and donate to the fundraiser (or, once
  * it has ended, collect the money or take a donation back).
  *
@@ -44,16 +44,16 @@ import type { BalanceState, ContributionState, FundraiserStep, WalletState } fro
  *  - Nothing here asks the network for anything until the person presses a
  *    button, apart from the one reading of a published fundraiser, which the
  *    panel shares with the progress card (`fundraiser-reading.ts`). Looking
- *    for Freighter only asks the browser, and without it the panel says so in
+ *    for Varial only asks the browser, and without it the panel says so in
  *    words, with the connect button resting.
  *  - Inside Tellop's preview no wallet can run, so the panel only says how to
- *    open the app in a browser, and never even looks for Freighter.
+ *    open the app in a browser, and never even looks for Varial.
  *  - "No wallet", "not connected" and "no test money yet" are ordinary states,
  *    shown in words and never written to the console.
  */
 
-/** Where people get Freighter: its makers' own site. */
-const FREIGHTER_SITE = 'https://www.freighter.app/';
+/** Where people get Varial (the wallet once called Freighter): its makers' own site. */
+const FREIGHTER_SITE = 'https://varialwallet.com/';
 
 /** What a connect attempt leads to. */
 function afterConnect(answer: ConnectResult): WalletState {
@@ -70,7 +70,7 @@ export function WalletPanel({ locale, contractId }: { readonly locale: Locale; r
   const [contribution, setContribution] = useState<ContributionState>({ kind: 'reading' });
   const [fundingProblem, setFundingProblem] = useState<StellarProblem | null>(null);
   const [busy, setBusy] = useState(false);
-  // Connecting waits on Freighter's window; test money, on the test network (`wallet-wait.ts`).
+  // Connecting waits on Varial's window; test money, on the test network (`wallet-wait.ts`).
   const connectWait = useWait();
   const fundingWait = useWait();
   const [fundingOutcome, setFundingOutcome] = useState<Outcome | null>(null);

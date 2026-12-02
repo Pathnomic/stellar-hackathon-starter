@@ -10,15 +10,15 @@
  * licence text beside it, because a generated app belongs to the person who made
  * it and Tellop claims nothing inside one.
  *
- * ## It never sends anything anywhere
+ * ## It never sends anything anywhere; the form keeps the files it shows
  *
- * The name says "upload" because that is what a person calls it; this piece does
- * not do it. There is no request, no address and no progress here. It collects
- * what a person picked and hands the app a plain `File[]` through `onFiles`,
- * every time the list changes - and the app decides what happens next. That is
- * deliberate: where the files go, whether they go at all, what is allowed and
- * who may do it are all the app's own decisions, and a piece of the kit is the
- * wrong place to have made them.
+ * There is no request, no address and no progress here: a piece of the kit
+ * never reaches the network. It collects what a person picked and hands the app
+ * a plain `File[]` through `onFiles`, every time the list changes. When the
+ * form is saved, the app keeps each file it still shows with
+ * `await sendFile(file)` from `lib/send-file.js`, which answers the digest the
+ * record keeps (`AGENTS.md` rule 6c). Which files are kept, and on which
+ * record, are the app's own decisions.
  *
  * ## The one raw control, named
  *
@@ -39,6 +39,18 @@
  * was not asked to take and `"count"` for the ones past `maxFiles`. A drop that
  * trips both is two calls and two lines. The line clears the next time a file is
  * actually added.
+ *
+ * ## Whose list it is
+ *
+ * Left to itself, this piece keeps its own list. Inside a window that closes,
+ * that list goes when the window does, while the form around it may still be
+ * holding the files it was handed: the form then sends a file nobody can see
+ * any more. Pass `files` (the form's own array, `[]` for none) and the list
+ * shown is always exactly the form's: a pick or a removal is handed to
+ * `onFiles` and appears once the form holds it, and emptying the form's array
+ * empties the list. It never reports an empty list just because it closed,
+ * because a form that hides its picker part of the way through must not lose
+ * a file it still means to send.
  *
  * ## The words
  *
@@ -101,10 +113,43 @@ function keyOf(file) {
 /** Nothing was turned away - one stable value, so an unchanged state stays unchanged. */
 const NOTHING_REFUSED = Object.freeze([])
 
+/** The form handed no array: one stable empty list, for the same reason. */
+const NO_FILES = Object.freeze([])
+
+/**
+ * The list after `arriving` meets the list as it stood, and what was turned away.
+ *
+ * A plain computation, so the piece can run it inside a state updater (its own
+ * list) or straight from an event (the form's list, `files`) alike.
+ */
+function settle(before, arriving, { accept, multiple, maxFiles }) {
+  const fit = arriving.filter((file) => allowed(file, accept))
+  const wrongKind = arriving.filter((file) => !allowed(file, accept))
+  const refused = []
+  if (wrongKind.length > 0) refused.push({ reason: "type", files: wrongKind })
+
+  // Nothing arrived that could be kept, so whatever was already chosen stays
+  // exactly as it was - a refused drop must never empty the list.
+  if (fit.length === 0) return { files: before, refused }
+
+  const room = multiple ? maxFiles : 1
+  const kept = multiple ? before : []
+  const seen = new Set(kept.map(keyOf))
+  const together = [...kept, ...fit.filter((file) => !seen.has(keyOf(file)))]
+  const overflowed = together.slice(room)
+  if (overflowed.length > 0) refused.push({ reason: "count", files: overflowed })
+
+  return {
+    files: together.slice(0, room),
+    refused: refused.length === 0 ? NOTHING_REFUSED : refused,
+  }
+}
+
 function FileUpload({
   accept,
   multiple = false,
   maxFiles = multiple ? Number.POSITIVE_INFINITY : 1,
+  files,
   onFiles,
   onRejected,
   label = "Drop files here, or choose them",
@@ -128,6 +173,20 @@ function FileUpload({
   const [hovering, setHovering] = React.useState(false)
 
   /*
+   * With `files`, the form's array is the list. A change is worked out from the
+   * newest list this piece knows of: the form's, or the one it has just handed
+   * the form and the form has not drawn yet - so two adds in one go both count
+   * here too. Every drawing puts the form's array back, so a file the form
+   * chose not to hold is not brought back by the next pick.
+   */
+  const controlled = files !== undefined
+  const held = controlled ? (Array.isArray(files) ? files : NO_FILES) : null
+  const newest = React.useRef(held)
+  React.useEffect(() => {
+    newest.current = held
+  })
+
+  /*
    * Worked out from `prev` rather than from the list this render happens to be
    * holding. Measured 2026-09-02 before it was: two adds in one go - a drop
    * landing while a pick was still settling - and the first one was gone,
@@ -136,28 +195,18 @@ function FileUpload({
   const take = (incoming) => {
     const arriving = Array.from(incoming)
     if (arriving.length === 0) return
-    setPicked((prev) => {
-      const fit = arriving.filter((file) => allowed(file, accept))
-      const wrongKind = arriving.filter((file) => !allowed(file, accept))
-      const refused = []
-      if (wrongKind.length > 0) refused.push({ reason: "type", files: wrongKind })
-
-      // Nothing arrived that could be kept, so whatever was already chosen stays
-      // exactly as it was - a refused drop must never empty the list.
-      if (fit.length === 0) return { files: prev.files, refused }
-
-      const room = multiple ? maxFiles : 1
-      const kept = multiple ? prev.files : []
-      const seen = new Set(kept.map(keyOf))
-      const together = [...kept, ...fit.filter((file) => !seen.has(keyOf(file)))]
-      const overflowed = together.slice(room)
-      if (overflowed.length > 0) refused.push({ reason: "count", files: overflowed })
-
-      return {
-        files: together.slice(0, room),
-        refused: refused.length === 0 ? NOTHING_REFUSED : refused,
+    const rules = { accept, multiple, maxFiles }
+    if (controlled) {
+      const before = newest.current ?? []
+      const next = settle(before, arriving, rules)
+      setPicked((prev) => ({ files: prev.files, refused: next.refused }))
+      if (next.files !== before) {
+        newest.current = next.files
+        onFiles?.(next.files)
       }
-    })
+      return
+    }
+    setPicked((prev) => settle(prev.files, arriving, rules))
   }
 
   /*
@@ -171,11 +220,12 @@ function FileUpload({
   React.useEffect(() => {
     const previously = told.current
     told.current = picked
-    if (previously.files !== picked.files) onFiles?.(picked.files)
+    // The form's own list is handed over where it changes, in `take` and `remove`.
+    if (!controlled && previously.files !== picked.files) onFiles?.(picked.files)
     if (previously.refused !== picked.refused) {
       for (const refusal of picked.refused) onRejected?.(refusal)
     }
-  }, [picked, onFiles, onRejected])
+  }, [picked, controlled, onFiles, onRejected])
 
   const drop = (event) => {
     event.preventDefault()
@@ -184,13 +234,22 @@ function FileUpload({
   }
 
   const remove = (file) => {
+    if (controlled) {
+      const before = newest.current ?? []
+      const next = before.filter((entry) => keyOf(entry) !== keyOf(file))
+      if (next.length === before.length) return
+      newest.current = next
+      onFiles?.(next)
+      return
+    }
     setPicked((prev) => ({
       files: prev.files.filter((entry) => keyOf(entry) !== keyOf(file)),
       refused: prev.refused,
     }))
   }
 
-  const chosen = picked.files
+  // With `files`, exactly what the form holds; never a list of this piece's own.
+  const chosen = controlled ? held : picked.files
 
   return (
     <div className={cn("flex w-full flex-col gap-3", className)}>
@@ -211,7 +270,8 @@ function FileUpload({
         <UploadIcon aria-hidden="true" className="size-5 text-muted-foreground" />
         <p className="text-sm text-foreground">{label}</p>
         {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
-        <Button variant="outline" size="sm" onClick={() => chooser.current?.click()}>
+        {/* `type="button"`: inside a form, choosing or removing a file never sends it. */}
+        <Button type="button" variant="outline" size="sm" onClick={() => chooser.current?.click()}>
           {chooseLabel}
         </Button>
         {/*
@@ -262,6 +322,7 @@ function FileUpload({
               <ItemActions>
                 <Badge variant="secondary">{sizeOf(file.size)}</Badge>
                 <Button
+                  type="button"
                   variant="ghost"
                   size="icon-xs"
                   aria-label={`${removeLabel}: ${file.name}`}
